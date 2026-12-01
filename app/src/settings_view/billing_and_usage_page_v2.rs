@@ -1004,7 +1004,11 @@ impl BillingAndUsagePageV2View {
             Flex::column()
                 .with_child(
                     Container::new(
-                        Text::new_inline("Balance", appearance.ui_font_family(), HEADER_FONT_SIZE)
+                        Text::new_inline(
+                            warp_i18n::t!("settings-billing-balance-header"),
+                            appearance.ui_font_family(),
+                            HEADER_FONT_SIZE,
+                        )
                             .with_style(Properties::default().weight(Weight::Bold))
                             .with_color(theme.active_ui_text_color().into())
                             .finish(),

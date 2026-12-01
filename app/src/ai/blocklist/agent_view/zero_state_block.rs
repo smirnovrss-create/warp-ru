@@ -407,7 +407,7 @@ impl View for AgentViewZeroStateBlock {
 
         let header_props = if self.origin.is_cloud_agent() {
             HeaderProps {
-                title: "New cloud agent conversation".into(),
+                title: warp_i18n::t!("terminal-zero-new-cloud-agent").into(),
                 description: AgentViewDescription::CloudModeWithDocsLink,
                 icon: IconWithStatusVariant::OzAgent {
                     status: None,
@@ -415,18 +415,19 @@ impl View for AgentViewZeroStateBlock {
                 },
             }
         } else {
-            let mut local_description =
-                "Send a prompt below to start a new conversation".to_owned();
             let active_session = self.active_session(app);
             let location_label = active_session.as_deref().and_then(|session| {
                 format_session_location(session, self.current_working_directory.as_deref())
             });
-            if let Some(location_label) = location_label {
-                local_description += &format!(" in `{location_label}`");
-            }
+            let local_description = match location_label {
+                Some(location) => {
+                    warp_i18n::t!("terminal-zero-agent-prompt-hint-in", location = location)
+                }
+                None => warp_i18n::t!("terminal-zero-agent-prompt-hint"),
+            };
 
             HeaderProps {
-                title: "New Warp Agent conversation".into(),
+                title: warp_i18n::t!("terminal-zero-new-warp-agent").into(),
                 description: AgentViewDescription::PlainText(vec![local_description.into()]),
                 icon: IconWithStatusVariant::OzAgent {
                     status: None,
@@ -796,7 +797,7 @@ fn render_body(props: ZeroStateBodyProps<'_>, app: &AppContext) -> Vec<Box<dyn E
                                 key: "escape".to_owned(),
                                 ..Default::default()
                             }),
-                            MessageItem::text("go back to terminal"),
+                            MessageItem::text(warp_i18n::t!("terminal-zero-go-back-terminal")),
                         ],
                         |ctx| {
                             ctx.dispatch_typed_action(TerminalAction::ExitAgentView);
@@ -820,9 +821,7 @@ fn render_body(props: ZeroStateBodyProps<'_>, app: &AppContext) -> Vec<Box<dyn E
                 key: "/init".to_owned(),
                 ..Default::default()
             }),
-            MessageItem::text(
-                "to index this codebase and generate an AGENTS.md for optimal performance",
-            ),
+            MessageItem::text(warp_i18n::t!("terminal-zero-init-codebase")),
         ])
         .with_text_color(main_text_color);
         body_items.push(

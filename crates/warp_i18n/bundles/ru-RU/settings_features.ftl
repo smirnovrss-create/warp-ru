@@ -12,7 +12,7 @@ settings-features-open-links-desktop = Открывать ссылки в дес
 settings-features-restore-session = Восстанавливать окна, вкладки и панели при запуске
 settings-features-sticky-command-header = Показывать закрепленный заголовок команды
 settings-features-link-tooltip = Показывать подсказку при клике по ссылкам
-settings-features-quit-warning = Показывать предупреждение перед выходом/выходом из системы
+settings-features-quit-warning = Показывать предупреждение перед выходом из приложения или аккаунта
 settings-features-quit-on-last-window = Выходить при закрытии всех окон
 settings-features-changelog-toast = Показывать уведомление о списке изменений после обновлений
 settings-features-mouse-wheel-lines = Строк прокрутки за интервал колеса мыши
@@ -60,7 +60,7 @@ settings-features-graphics-backend = Предпочитаемый графиче
 settings-features-make-default-terminal = Сделать Warp терминалом по умолчанию
 settings-features-max-block-rows-desc = Установка лимита выше 100 тыс. строк может снизить производительность. Максимум строк: {$max_rows}.
 settings-features-enable-reopen-sessions = Включить восстановление закрытых сессий
-settings-features-grace-period = Льготный период (секунды)
+settings-features-grace-period = Время на восстановление (секунды)
 settings-features-wd-home-dir = Домашний каталог
 settings-features-wd-previous-session = Каталог прошлого сеанса
 settings-features-wd-custom-dir = Свой каталог
@@ -85,7 +85,7 @@ settings-features-cat-system = Система
 # Tooltips
 settings-features-open-links-desktop-tooltip = Автоматически открывать ссылки в десктопном приложении, когда это возможно.
 settings-features-mouse-wheel-tooltip = Поддерживаются дробные значения от 1 до 20.
-settings-features-linux-clipboard-tooltip = Использовать основную буфер обмена Linux.
+settings-features-linux-clipboard-tooltip = Использовать основной буфер обмена Linux.
 settings-features-wayland-tooltip = Включает использование Wayland
 
 # Miscellaneous UI

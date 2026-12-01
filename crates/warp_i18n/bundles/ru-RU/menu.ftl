@@ -62,7 +62,7 @@ menu-debug-create-anonymous-user = Создать анонимного поль�
 # Help menu.
 menu-help-feedback = Отправить отзыв...
 menu-help-documentation = Документация Warp...
-menu-help-github-issues = Проблемы на GitHub...
+menu-help-github-issues = Ошибки на GitHub...
 menu-help-slack-community = Сообщество Warp в Slack...
 
 # Context menu / pane actions.
@@ -101,7 +101,7 @@ menu-user-view-warp-logs = Открыть логи Warp
 menu-user-slack = Slack
 menu-user-sign-up = Регистрация
 menu-user-billing-and-usage = Оплата и использование
-menu-user-upgrade = Обновить
+menu-user-upgrade = Улучшить тариф
 menu-user-invite-a-friend = Пригласить друга
 menu-user-log-out = Выйти
 

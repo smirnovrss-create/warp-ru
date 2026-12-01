@@ -3163,7 +3163,11 @@ impl BillingAndUsagePageView {
                 .with_main_axis_alignment(MainAxisAlignment::SpaceBetween)
                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
                 .with_child(
-                    Text::new_inline("Balance", appearance.ui_font_family(), HEADER_FONT_SIZE)
+                    Text::new_inline(
+                        warp_i18n::t!("settings-billing-balance-header"),
+                        appearance.ui_font_family(),
+                        HEADER_FONT_SIZE,
+                    )
                         .with_style(Properties::default().weight(Weight::Bold))
                         .with_color(appearance.theme().active_ui_text_color().into())
                         .finish(),
@@ -3344,7 +3348,7 @@ impl BillingAndUsagePageView {
             if workspace_is_delinquent_due_to_payment_issue {
                 usage.add_child(
                     Text::new(
-                        "Restricted due to billing issue. Contact your team admin to resolve it.",
+                        warp_i18n::t!("settings-billing-scale-delinquent-warning"),
                         appearance.ui_font_family(),
                         12.,
                     )

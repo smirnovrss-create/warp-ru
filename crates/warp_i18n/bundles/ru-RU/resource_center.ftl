@@ -5,7 +5,7 @@
 resource-center-invite-friend = Пригласите друга в Warp
 resource-center-skip-tips = Отметить все как прочитанные
 resource-center-header-keybindings = Сочетания клавиш
-resource-center-header-essentials = Warp Essentials
+resource-center-header-essentials = Основы Warp
 resource-center-footer-docs = Документация
 resource-center-footer-slack = Slack
 resource-center-footer-feedback = Обратная связь

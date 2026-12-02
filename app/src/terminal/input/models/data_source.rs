@@ -72,7 +72,7 @@ impl InlineMenuAction for AcceptModel {
                 key: "enter".to_owned(),
                 ..Default::default()
             }),
-            MessageItem::text(" to select"),
+            MessageItem::text(format!(" {}", warp_i18n::t!("terminal-bar-to-select"))),
             MessageItem::keystroke(if OperatingSystem::get().is_mac() {
                 Keystroke {
                     key: "enter".to_owned(),
@@ -87,7 +87,10 @@ impl InlineMenuAction for AcceptModel {
                     ..Default::default()
                 }
             }),
-            MessageItem::text(" select and save to profile"),
+            MessageItem::text(format!(
+                " {}",
+                warp_i18n::t!("terminal-bar-select-save-profile")
+            )),
         ];
 
         if args.inline_menu_model.tab_configs().len() > 1 {
@@ -96,7 +99,10 @@ impl InlineMenuAction for AcceptModel {
                 shift: true,
                 ..Default::default()
             }));
-            items.push(MessageItem::text(" to cycle tabs"));
+            items.push(MessageItem::text(format!(
+                " {}",
+                warp_i18n::t!("terminal-bar-to-cycle-tabs")
+            )));
         }
 
         items.push(MessageItem::clickable(
@@ -105,7 +111,7 @@ impl InlineMenuAction for AcceptModel {
                     key: "escape".to_owned(),
                     ..Default::default()
                 }),
-                MessageItem::text(" to dismiss"),
+                MessageItem::text(format!(" {}", warp_i18n::t!("ai-ui-bar-to-dismiss"))),
             ],
             |ctx| {
                 ctx.dispatch_typed_action(

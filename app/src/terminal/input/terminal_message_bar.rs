@@ -189,11 +189,12 @@ impl MessageProvider<TerminalMessageArgs<'_>> for ErroredBlockMessageProducer {
             return None;
         }
         let keystroke = keybinding_name_to_keystroke(SELECT_PREVIOUS_BLOCK_ACTION_NAME, args.app)?;
+        let command = truncated_command_for_block(&block.command_to_string());
         Some(Message::new(vec![
             MessageItem::keystroke(keystroke),
             MessageItem::text(format!(
-                " attach `{}` output as agent context",
-                truncated_command_for_block(&block.command_to_string())
+                " {}",
+                warp_i18n::t!("terminal-bar-attach-output-context", command = command)
             )),
         ]))
     }
@@ -220,7 +221,7 @@ impl MessageProvider<TerminalMessageArgs<'_>> for AgentMessageProducer {
                     key: "enter".to_owned(),
                     ..Default::default()
                 }),
-                MessageItem::text(" new conversation"),
+                MessageItem::text(format!(" {}", warp_i18n::t!("terminal-bar-new-conversation"))),
             ])
             .with_color(message_magenta(theme)),
         )
@@ -251,7 +252,7 @@ impl MessageProvider<TerminalMessageArgs<'_>> for PlanMessageProducer {
                     key: "enter".to_owned(),
                     ..Default::default()
                 }),
-                MessageItem::text(" plan with agent"),
+                MessageItem::text(format!(" {}", warp_i18n::t!("terminal-bar-plan-with-agent"))),
             ])
             .with_color(message_magenta(theme)),
         )
@@ -273,7 +274,10 @@ impl MessageProvider<TerminalMessageArgs<'_>> for ContinueConversationMessagePro
         let keystroke = keybinding_name_to_keystroke(commands::CONVERSATIONS.name, args.app)?;
         Some(Message::new(vec![
             MessageItem::keystroke(keystroke),
-            MessageItem::text(" to continue conversation"),
+            MessageItem::text(format!(
+                " {}",
+                warp_i18n::t!("terminal-bar-to-continue-conversation")
+            )),
         ]))
     }
 }
@@ -410,13 +414,26 @@ impl MessageProvider<Option<&AcceptHistoryItem>> for InlineHistoryMessageProduce
         });
         let items = match selected {
             Some(AcceptHistoryItem::Command { .. }) => {
-                vec![enter, MessageItem::text(" to execute")]
+                vec![
+                    enter,
+                    MessageItem::text(format!(" {}", warp_i18n::t!("terminal-bar-to-execute"))),
+                ]
             }
             Some(AcceptHistoryItem::AIPrompt { .. }) => {
-                vec![enter, MessageItem::text(" to send")]
+                vec![
+                    enter,
+                    MessageItem::text(format!(" {}", warp_i18n::t!("terminal-bar-to-send"))),
+                ]
             }
             Some(AcceptHistoryItem::Conversation { title, .. }) => {
-                vec![enter, MessageItem::text(format!(" to open '{title}'"))]
+                let title_text = title.clone();
+                vec![
+                    enter,
+                    MessageItem::text(format!(
+                        " {}",
+                        warp_i18n::t!("terminal-bar-to-open-conversation", title = title_text)
+                    )),
+                ]
             }
             None => {
                 vec![MessageItem::text("")]
@@ -449,9 +466,9 @@ impl MessageTransformer<TerminalMessageArgs<'_>> for AutodetectedPromptMessageTr
                     });
 
             message.items.extend([
-                MessageItem::text(" (autodetected) "),
+                MessageItem::text(format!(" ({}) ", warp_i18n::t!("terminal-bar-autodetected"))),
                 MessageItem::keystroke(set_terminal_mode_keystroke),
-                MessageItem::text(" to override"),
+                MessageItem::text(format!(" {}", warp_i18n::t!("terminal-bar-to-override"))),
             ]);
         }
         message.set_color(message_magenta(Appearance::as_ref(args.app).theme()));
@@ -475,20 +492,17 @@ impl MessageTransformer<TerminalMessageArgs<'_>> for AttachedBlocksMessageTransf
             return false;
         };
 
-        if context_block_ids.len() == 1 {
-            message.append_text(format!(" with `{}` attached", block_command).as_str());
+        let text = if context_block_ids.len() == 1 {
+            warp_i18n::t!("terminal-bar-with-block-attached", command = block_command)
         } else {
-            let text = if context_block_ids.len() == 2 {
-                format!(" with `{}` and 1 other command attached", block_command)
-            } else {
-                format!(
-                    " with `{}` and {} other commands attached",
-                    block_command,
-                    context_block_ids.len().saturating_sub(1)
-                )
-            };
-            message.append_text(text.as_str());
-        }
+            let count = context_block_ids.len().saturating_sub(1);
+            warp_i18n::t!(
+                "terminal-bar-with-blocks-attached",
+                command = block_command,
+                count = count
+            )
+        };
+        message.append_text(&format!(" {text}"));
 
         true
     }
@@ -502,7 +516,10 @@ impl MessageTransformer<TerminalMessageArgs<'_>> for AttachedTextSelectionMessag
         {
             return false;
         }
-        message.append_text(" with text selection attached");
+        message.append_text(&format!(
+            " {}",
+            warp_i18n::t!("terminal-bar-with-selection-attached")
+        ));
         true
     }
 }

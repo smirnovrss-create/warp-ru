@@ -190,3 +190,42 @@ terminal-zero-agent-prompt-hint = Отправьте запрос ниже, чт
 terminal-zero-agent-prompt-hint-in = Отправьте запрос ниже, чтобы начать новый диалог в `{ $location }`
 terminal-zero-go-back-terminal = вернуться в терминал
 terminal-zero-init-codebase = проиндексировать кодовую базу и создать AGENTS.md
+terminal-use-agent-button = Вызвать агента
+terminal-use-agent-tooltip = Попросить агента Warp помочь
+terminal-give-control-back-button = Вернуть управление агенту
+terminal-give-control-back-tooltip = Попросить агента Warp продолжить
+terminal-use-agent-dismiss = Скрыть
+terminal-warpify-subshell = Включить Warpify
+terminal-warpify-subshell-tooltip = Включить интеграцию оболочки Warp в этой сессии
+terminal-cli-agent-image-too-large = Файл { $filename } слишком большой для отправки агенту (лимит { $limit_mb } МБ).
+terminal-bar-attach-output-context = прикрепить вывод `{ $command }` как контекст
+terminal-bar-new-conversation = новый диалог
+terminal-bar-plan-with-agent = составить план с агентом
+terminal-bar-to-continue-conversation = продолжить диалог
+terminal-bar-to-execute = выполнить
+terminal-bar-to-send = отправить
+terminal-bar-to-open-conversation = открыть "{ $title }"
+terminal-bar-autodetected = автоопределено
+terminal-bar-to-override = сменить режим
+terminal-bar-with-block-attached = с прикрепленным `{ $command }`
+terminal-bar-with-blocks-attached = { $count ->
+    [one] с `{ $command }` и еще { $count } командой
+    [few] с `{ $command }` и еще { $count } командами
+    [many] с `{ $command }` и еще { $count } командами
+   *[other] с `{ $command }` и еще { $count } командами
+}
+terminal-bar-with-selection-attached = с прикрепленным выделением
+terminal-bar-block-attached-context = `{ $command }` прикреплен как контекст
+terminal-bar-blocks-attached-context = { $count ->
+    [one] `{ $command }` и еще { $count } команда прикреплены как контекст
+    [few] `{ $command }` и еще { $count } команды прикреплены как контекст
+    [many] `{ $command }` и еще { $count } команд прикреплены как контекст
+   *[other] `{ $command }` и еще { $count } команд прикреплены как контекст
+}
+terminal-bar-selection-attached-context = выделенный текст прикреплен как контекст
+terminal-bar-to-remove = убрать
+terminal-bar-to-navigate = навигация
+terminal-bar-to-cycle-tabs = переключить вкладку
+terminal-bar-to-select = выбрать
+terminal-bar-select-save-profile = выбрать и сохранить в профиль
+terminal-bar-no-skills-found = Навыки не найдены

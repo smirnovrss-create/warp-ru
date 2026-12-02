@@ -190,3 +190,38 @@ terminal-zero-agent-prompt-hint = Send a prompt below to start a new conversatio
 terminal-zero-agent-prompt-hint-in = Send a prompt below to start a new conversation in `{ $location }`
 terminal-zero-go-back-terminal = go back to terminal
 terminal-zero-init-codebase = to index this codebase and generate an AGENTS.md for optimal performance
+terminal-use-agent-button = Use agent
+terminal-use-agent-tooltip = Ask the Warp agent to assist
+terminal-give-control-back-button = Give control back to agent
+terminal-give-control-back-tooltip = Ask the Warp agent to resume
+terminal-use-agent-dismiss = Dismiss
+terminal-warpify-subshell = Warpify subshell
+terminal-warpify-subshell-tooltip = Enable Warp shell integration in this session
+terminal-cli-agent-image-too-large = { $filename } is too large to send to the agent (limit { $limit_mb }MB).
+terminal-bar-attach-output-context = attach `{ $command }` output as agent context
+terminal-bar-new-conversation = new conversation
+terminal-bar-plan-with-agent = plan with agent
+terminal-bar-to-continue-conversation = to continue conversation
+terminal-bar-to-execute = to execute
+terminal-bar-to-send = to send
+terminal-bar-to-open-conversation = to open '{ $title }'
+terminal-bar-autodetected = autodetected
+terminal-bar-to-override = to override
+terminal-bar-with-block-attached = with `{ $command }` attached
+terminal-bar-with-blocks-attached = { $count ->
+    [one] with `{ $command }` and { $count } other command attached
+   *[other] with `{ $command }` and { $count } other commands attached
+}
+terminal-bar-with-selection-attached = with text selection attached
+terminal-bar-block-attached-context = `{ $command }` attached as context
+terminal-bar-blocks-attached-context = { $count ->
+    [one] `{ $command }` and { $count } other command attached as context
+   *[other] `{ $command }` and { $count } other commands attached as context
+}
+terminal-bar-selection-attached-context = selected text attached as context
+terminal-bar-to-remove = to remove
+terminal-bar-to-navigate = to navigate
+terminal-bar-to-cycle-tabs = to cycle tabs
+terminal-bar-to-select = to select
+terminal-bar-select-save-profile = select and save to profile
+terminal-bar-no-skills-found = No skills found

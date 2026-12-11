@@ -4,14 +4,19 @@ use std::sync::Arc;
 
 use ::ai::api_keys::{ApiKeyManager, ApiKeyManagerEvent};
 use chrono::Local;
+use cloud_objects::ids::ServerId;
 use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
 use pathfinder_color::ColorU;
 use pathfinder_geometry::vector::vec2f;
 use settings::Setting;
 use thousands::Separable;
-use warp_core::features::FeatureFlag;
+use warp_core::send_telemetry_from_ctx;
 use warp_core::ui::appearance::Appearance;
-use warp_graphql::billing::AddonCreditsOption;
+use warp_core::ui::icons::Icon;
+use warp_core::ui::theme::color::internal_colors;
+use warp_features::FeatureFlag;
+use warp_graphql::billing::{AddonCreditsOption, BonusGrantType};
+use warp_server_auth::auth_state::{AuthState, AuthStateProvider};
 use warpui::elements::{
     Align, Border, Clipped, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment, Empty,
     Expanded, Flex, FormattedTextElement, HighlightedHyperlink, MainAxisAlignment, MainAxisSize,
@@ -42,81 +47,28 @@ use super::billing_and_usage_page::{
 };
 use super::settings_page::{AdditionalInfo, render_customer_type_badge, render_info_icon};
 use super::{SettingsSection, plan_header_presentation};
+use crate::WorkspaceAction;
 use crate::ai::AIRequestUsageModel;
 use crate::ai::blocklist::view_util::{format_dollars, usage_display_unit};
 use crate::ai::request_usage_model::{
-    AMBIENT_AGENT_TRIAL_CREDIT_THRESHOLD, BonusGrant, BonusGrantScope, BonusGrantType,
+    AMBIENT_AGENT_TRIAL_CREDIT_THRESHOLD, BonusGrant, BonusGrantScope,
 };
-use crate::auth::auth_state::AuthState;
+use crate::auth::AuthManager;
 use crate::auth::auth_view_modal::AuthViewVariant;
-use crate::auth::{AuthManager, AuthStateProvider};
 use crate::modal::{Modal, ModalEvent, ModalViewState};
 use crate::pricing::PricingInfoModel;
 use crate::pricing::addon_pack::{PackAmount, addon_credits_description};
-use crate::server::ids::ServerId;
 use crate::server::telemetry::TelemetryEvent;
 use crate::settings::ai::{AISettings, AISettingsChangedEvent, UsageDisplayUnit};
-use crate::ui_components::blended_colors;
 use crate::ui_components::buttons::icon_button;
-use crate::ui_components::icons::Icon;
 use crate::ui_components::tab_selector::{self, SettingsTab};
 use crate::view_components::ToastFlavor;
 use crate::view_components::action_button::{ActionButton, PrimaryTheme, SecondaryTheme};
 use crate::workspaces::update_manager::TeamUpdateManager;
 use crate::workspaces::user_workspaces::{UserWorkspaces, UserWorkspacesEvent};
 use crate::workspaces::workspace::{CustomerType, Workspace, WorkspaceUid};
-use crate::{WorkspaceAction, send_telemetry_from_ctx};
 
-const ADDITIONAL_ADDON_CREDITS_DESCRIPTION_FOR_TEAM: &str =
-    "Purchased add-on credits are added to your team's shared credit pool.";
-const ADDON_USAGE_DESCRIPTION: &str = "Usage rolls over each billing cycle and expires after one year. Once your included usage is depleted, any additional purchased usage will be consumed.";
-const ADDITIONAL_ADDON_USAGE_DESCRIPTION_FOR_TEAM: &str =
-    "Purchased usage is added to your team's shared pool.";
-const MANAGED_AUTO_RELOAD_HEADER: &str = "Auto-reload is enabled";
-
-const ADDON_CREDITS_DELINQUENT_WARNING_STRING: &str =
-    "Restricted due to billing issue. Update your payment method to purchase add-on credits.";
-const ADDON_USAGE_DELINQUENT_WARNING_STRING: &str =
-    "Restricted due to billing issue. Update your payment method to purchase usage.";
-const ADDON_CREDITS_NON_ADMIN_DELINQUENT_WARNING_STRING: &str =
-    "Restricted due to billing issue. Contact your team admin to update their payment method.";
-const RESTRICTED_BILLING_USAGE_WARNING_STRING: &str = "Auto reload is disabled due to recent failed reload. Please update your payment method and try again.";
-const RESTRICTED_BILLING_USAGE_NON_ADMIN_WARNING_STRING: &str = "Auto reload is disabled due to recent failed reload. Contact your team admin to update their payment method.";
-
-const HEADER_FONT_SIZE: f32 = 16.;
-
-pub(super) const BASE_CREDITS_DOT_COLOR: ColorU = ColorU {
-    r: 207,
-    g: 145,
-    b: 216,
-    a: 255,
-};
-pub(super) const BONUS_CREDITS_DOT_COLOR: ColorU = ColorU {
-    r: 236,
-    g: 148,
-    b: 85,
-    a: 255,
-};
-pub(super) const PAYG_CREDITS_DOT_COLOR: ColorU = ColorU {
-    r: 94,
-    g: 177,
-    b: 239,
-    a: 255,
-};
-pub(super) const AMBIENT_CREDITS_DOT_COLOR: ColorU = ColorU {
-    r: 99,
-    g: 102,
-    b: 241,
-    a: 255,
-};
-pub(super) const AGGREGATE_CREDITS_DOT_COLOR: ColorU = ColorU {
-    r: 140,
-    g: 140,
-    b: 140,
-    a: 255,
-};
 const DEFAULT_MAX_MONTHLY_SPEND_CENTS: i32 = 20_000;
-const AMBIENT_AGENT_TRIAL_TITLE: &str = "Cloud agent trial";
 
 #[derive(Default)]
 struct PlanSectionMouseStates {
@@ -156,10 +108,43 @@ struct AddonCreditsState {
     purchase_loading: bool,
 }
 
+const HEADER_FONT_SIZE: f32 = 16.;
+
+pub(super) const BASE_CREDITS_DOT_COLOR: ColorU = ColorU {
+    r: 207,
+    g: 145,
+    b: 216,
+    a: 255,
+};
+pub(super) const BONUS_CREDITS_DOT_COLOR: ColorU = ColorU {
+    r: 236,
+    g: 148,
+    b: 85,
+    a: 255,
+};
+pub(super) const PAYG_CREDITS_DOT_COLOR: ColorU = ColorU {
+    r: 94,
+    g: 177,
+    b: 239,
+    a: 255,
+};
+pub(super) const AMBIENT_CREDITS_DOT_COLOR: ColorU = ColorU {
+    r: 99,
+    g: 102,
+    b: 241,
+    a: 255,
+};
+pub(super) const AGGREGATE_CREDITS_DOT_COLOR: ColorU = ColorU {
+    r: 140,
+    g: 140,
+    b: 140,
+    a: 255,
+};
+
 fn buy_header(unit: UsageDisplayUnit) -> &'static str {
     match unit {
-        UsageDisplayUnit::Credits => "Buy credits",
-        UsageDisplayUnit::Dollars => "Buy usage",
+        UsageDisplayUnit::Credits => warp_i18n::t_static!("settings-billing-buy-credits"),
+        UsageDisplayUnit::Dollars => warp_i18n::t_static!("settings-billing-buy-usage"),
     }
 }
 enum AddonCreditsPanelState {
@@ -240,6 +225,15 @@ impl BalanceAmount {
             }
             BalanceAmount::Cents(_) => format!("{pool} usage"),
         }
+    }
+}
+
+fn localized_pool_label(balance: BalanceAmount, pool: &str) -> String {
+    match balance {
+        BalanceAmount::Credits(_) | BalanceAmount::RoundedCredits(_) => {
+            warp_i18n::t!("settings-billing-pool-credits", pool = pool)
+        }
+        BalanceAmount::Cents(_) => warp_i18n::t!("settings-billing-pool-usage", pool = pool),
     }
 }
 
@@ -423,7 +417,7 @@ impl BillingAndUsagePageV2View {
 
         let addon_credit_modal_view = ctx.add_typed_action_view(|ctx| {
             Modal::new(
-                Some("Monthly spending limit".to_string()),
+                Some(warp_i18n::t!("settings-billing-monthly-limit-label")),
                 addon_credit_modal,
                 ctx,
             )
@@ -441,9 +435,11 @@ impl BillingAndUsagePageV2View {
         });
 
         let load_more_button = ctx.add_typed_action_view(|_ctx| {
-            ActionButton::new("Load more", SecondaryTheme).on_click(|ctx| {
-                ctx.dispatch_typed_action(BillingAndUsagePageAction::RenderMoreUsageEntries);
-            })
+            ActionButton::new(warp_i18n::t!("settings-billing-load-more"), SecondaryTheme).on_click(
+                |ctx| {
+                    ctx.dispatch_typed_action(BillingAndUsagePageAction::RenderMoreUsageEntries);
+                },
+            )
         });
 
         let billing_cycle_usage_section =
@@ -528,7 +524,7 @@ impl BillingAndUsagePageV2View {
             UserWorkspacesEvent::UpdateWorkspaceSettingsRejected(_err) => {
                 self.pending_auto_reload_toast = None;
                 self.show_toast(
-                    "Failed to update workspace settings",
+                    &warp_i18n::t!("settings-billing-toast-update-failed"),
                     ToastFlavor::Error,
                     ctx,
                 );
@@ -539,10 +535,14 @@ impl BillingAndUsagePageV2View {
             UserWorkspacesEvent::PurchaseAddonCreditsSuccess => {
                 self.addon_credits.purchase_loading = false;
                 let message = match usage_display_unit(ctx) {
-                    UsageDisplayUnit::Credits => "Successfully purchased add-on credits",
-                    UsageDisplayUnit::Dollars => "Successfully purchased usage",
+                    UsageDisplayUnit::Credits => {
+                        warp_i18n::t!("settings-billing-toast-purchase-success")
+                    }
+                    UsageDisplayUnit::Dollars => {
+                        warp_i18n::t!("settings-billing-toast-purchase-usage-success")
+                    }
                 };
-                self.show_toast(message, ToastFlavor::Success, ctx);
+                self.show_toast(&message, ToastFlavor::Success, ctx);
                 AIRequestUsageModel::handle(ctx)
                     .update(ctx, |m, ctx| m.refresh_request_usage_async(ctx));
             }
@@ -709,7 +709,11 @@ impl BillingAndUsagePageV2View {
             .with_main_axis_size(MainAxisSize::Max);
 
         plan_header.add_child(
-            Text::new_inline("Plan", appearance.ui_font_family(), HEADER_FONT_SIZE)
+            Text::new_inline(
+                warp_i18n::t!("settings-billing-plan"),
+                appearance.ui_font_family(),
+                HEADER_FONT_SIZE,
+            )
                 .with_style(Properties::default().weight(Weight::Bold))
                 .with_color(appearance.theme().active_ui_text_color().into())
                 .finish(),
@@ -759,7 +763,7 @@ impl BillingAndUsagePageV2View {
                             .with_text_and_icon_label(
                                 TextAndIcon::new(
                                     TextAndIconAlignment::IconFirst,
-                                    "Manage billing",
+                                    warp_i18n::t!("settings-billing-manage-billing"),
                                     Icon::CoinsStacked.to_warpui_icon(fg_color),
                                     MainAxisSize::Min,
                                     MainAxisAlignment::Center,
@@ -807,7 +811,7 @@ impl BillingAndUsagePageV2View {
                             .with_text_and_icon_label(
                                 TextAndIcon::new(
                                     TextAndIconAlignment::IconFirst,
-                                    "Open admin panel",
+                                    warp_i18n::t!("settings-billing-open-admin-panel"),
                                     Icon::Users.to_warpui_icon(fg_color),
                                     MainAxisSize::Min,
                                     MainAxisAlignment::Center,
@@ -850,7 +854,7 @@ impl BillingAndUsagePageV2View {
                         .with_text_and_icon_label(
                             TextAndIcon::new(
                                 TextAndIconAlignment::IconFirst,
-                                "Compare plans",
+                                warp_i18n::t!("settings-billing-compare-plans"),
                                 Icon::CoinsStacked
                                     .to_warpui_icon(appearance.theme().active_ui_text_color()),
                                 MainAxisSize::Min,
@@ -963,7 +967,10 @@ impl BillingAndUsagePageV2View {
                     render_balance_card(
                         appearance,
                         BASE_CREDITS_DOT_COLOR,
-                        &base_remaining.pool_label("Included personal"),
+                        &localized_pool_label(
+                            base_remaining,
+                            &warp_i18n::t!("settings-billing-included-personal"),
+                        ),
                         &reset_str,
                         base_remaining,
                         base_limit,
@@ -975,9 +982,9 @@ impl BillingAndUsagePageV2View {
         }
 
         for (pool, bucket) in [
-            ("Personal", &classified.personal),
-            ("Team", &classified.team),
-            ("Workspace", &classified.workspace),
+            (warp_i18n::t!("settings-billing-pool-personal"), &classified.personal),
+            (warp_i18n::t!("settings-billing-pool-team"), &classified.team),
+            (warp_i18n::t!("settings-billing-pool-workspace"), &classified.workspace),
         ] {
             if bucket.is_empty() {
                 continue;
@@ -989,7 +996,7 @@ impl BillingAndUsagePageV2View {
                     render_balance_card(
                         appearance,
                         BONUS_CREDITS_DOT_COLOR,
-                        &balance.pool_label(pool),
+                        &localized_pool_label(balance, &pool),
                         &bucket.expiry_label(),
                         balance,
                         None,
@@ -1046,10 +1053,14 @@ impl BillingAndUsagePageV2View {
         let fg = theme.foreground().into_solid();
         let bg = theme.background().into_solid();
 
-        let title = Text::new_inline(AMBIENT_AGENT_TRIAL_TITLE, appearance.ui_font_family(), 14.)
-            .with_color(theme.active_ui_text_color().into())
-            .with_style(Properties::default().weight(Weight::Semibold))
-            .finish();
+        let title = Text::new_inline(
+            warp_i18n::t!("settings-billing-ambient-trial-title"),
+            appearance.ui_font_family(),
+            14.,
+        )
+        .with_color(theme.active_ui_text_color().into())
+        .with_style(Properties::default().weight(Weight::Semibold))
+        .finish();
 
         let workspaces = UserWorkspaces::as_ref(app);
         let usage_cents_remaining = match usage_display_unit(app) {
@@ -1057,15 +1068,20 @@ impl BillingAndUsagePageV2View {
             UsageDisplayUnit::Credits => None,
         };
         let credits_text = match usage_cents_remaining {
-            Some(cents) => format!("{} remaining", format_dollars(cents as f32)),
-            None if credits_remaining == 1 => "1 credit remaining".to_string(),
-            None => format!(
-                "{} credits remaining",
-                credits_remaining.separate_with_commas()
+            Some(cents) => warp_i18n::t!(
+                "settings-billing-dollars-remaining",
+                amount = format_dollars(cents as f32)
+            ),
+            None if credits_remaining == 1 => {
+                warp_i18n::t!("settings-billing-one-credit-remaining")
+            }
+            None => warp_i18n::t!(
+                "settings-billing-credits-remaining",
+                count = credits_remaining.separate_with_commas()
             ),
         };
         let credits_label = Text::new_inline(credits_text, appearance.ui_font_family(), 12.)
-            .with_color(blended_colors::text_sub(theme, theme.surface_1()))
+            .with_color(internal_colors::text_sub(theme, theme.surface_1()))
             .finish();
 
         let left_side = Flex::row()
@@ -1082,7 +1098,7 @@ impl BillingAndUsagePageV2View {
                     ButtonVariant::Secondary,
                     self.ambient_trial_mouse_states.new_agent_button.clone(),
                 )
-                .with_text_label("New agent".to_string())
+                .with_text_label(warp_i18n::t!("settings-billing-new-agent-button"))
                 .with_style(UiComponentStyles {
                     font_color: Some(bg),
                     background: Some(fg.into()),
@@ -1118,7 +1134,7 @@ impl BillingAndUsagePageV2View {
                     ButtonVariant::Secondary,
                     self.ambient_trial_mouse_states.buy_more_button.clone(),
                 )
-                .with_text_label("Buy more".to_string())
+                .with_text_label(warp_i18n::t!("settings-billing-buy-more-button"))
                 .with_style(UiComponentStyles {
                     background: Some(bg.into()),
                     font_size: Some(14.),
@@ -1253,7 +1269,7 @@ impl BillingAndUsagePageV2View {
             } else if can_upgrade {
                 return AddonCreditsPanelState::IneligiblePlan(
                     AddonCreditsRestriction::UpgradeToBuild {
-                        link_text: "Upgrade to Build",
+                        link_text: warp_i18n::t_static!("settings-billing-upgrade-build-plan"),
                         url: upgrade_url,
                     },
                 );
@@ -1282,11 +1298,11 @@ impl BillingAndUsagePageV2View {
         let (description, team_description) = match unit {
             UsageDisplayUnit::Credits => (
                 addon_credits_description(&self.addon_credits.options),
-                ADDITIONAL_ADDON_CREDITS_DESCRIPTION_FOR_TEAM,
+                warp_i18n::t!("settings-billing-addon-credits-team-pool"),
             ),
             UsageDisplayUnit::Dollars => (
-                ADDON_USAGE_DESCRIPTION.to_string(),
-                ADDITIONAL_ADDON_USAGE_DESCRIPTION_FOR_TEAM,
+                warp_i18n::t!("settings-billing-addon-usage-description"),
+                warp_i18n::t!("settings-billing-addon-usage-team-pool"),
             ),
         };
         let description_text = if team_count > 1 {
@@ -1325,47 +1341,47 @@ impl BillingAndUsagePageV2View {
             .unwrap_or_default();
         let auto_reload_credit_amount = selected_credit_option
             .map(|o| PackAmount::of(o, unit).label())
-            .unwrap_or_else(|| "selected credit amount".to_string());
+            .unwrap_or_else(|| warp_i18n::t!("settings-billing-selected-credit-amount"));
         let auto_reload_tooltip_text = match unit {
-            UsageDisplayUnit::Credits => format!(
-                "When any member on your team’s credit balance reaches 100 credits remaining, \
-                automatically purchase {auto_reload_credit_amount}."
+            UsageDisplayUnit::Credits => warp_i18n::t!(
+                "settings-billing-team-auto-reload-credits-tooltip",
+                amount = auto_reload_credit_amount
             ),
-            UsageDisplayUnit::Dollars => format!(
-                "When any member on your team’s purchased usage runs low, automatically purchase \
-                {auto_reload_credit_amount}."
+            UsageDisplayUnit::Dollars => warp_i18n::t!(
+                "settings-billing-team-auto-reload-usage-tooltip",
+                amount = auto_reload_credit_amount
             ),
         };
         let warning_text = if delinquent && has_admin_permissions {
             Some(match unit {
-                UsageDisplayUnit::Credits => ADDON_CREDITS_DELINQUENT_WARNING_STRING,
-                UsageDisplayUnit::Dollars => ADDON_USAGE_DELINQUENT_WARNING_STRING,
+                UsageDisplayUnit::Credits => {
+                    warp_i18n::t_static!("settings-billing-auto-reload-delinquent-warning")
+                }
+                UsageDisplayUnit::Dollars => {
+                    warp_i18n::t_static!("settings-billing-auto-reload-usage-delinquent-warning")
+                }
             })
         } else if delinquent {
-            Some(ADDON_CREDITS_NON_ADMIN_DELINQUENT_WARNING_STRING)
+            Some(warp_i18n::t_static!("settings-billing-non-admin-delinquent"))
         } else if workspace.is_some_and(|workspace| {
             workspace
                 .billing_metadata
                 .has_failed_addon_credit_auto_reload_status()
         }) {
             Some(if has_admin_permissions {
-                RESTRICTED_BILLING_USAGE_WARNING_STRING
+                warp_i18n::t_static!("settings-billing-restricted-billing-usage-warning")
             } else {
-                RESTRICTED_BILLING_USAGE_NON_ADMIN_WARNING_STRING
+                warp_i18n::t_static!("settings-billing-restricted-non-admin-usage")
             })
         } else if would_exceed {
             Some(match (auto_reload_enabled, has_admin_permissions) {
-                (true, true) => {
-                    "Auto-reload is paused because the next reload would exceed your monthly spend limit. Increase your limit to continue using auto-reload."
-                }
+                (true, true) => warp_i18n::t_static!("settings-billing-auto-reload-paused-admin"),
                 (true, false) => {
-                    "Auto-reload is paused because the next reload would exceed your team’s monthly spend limit. Contact a team admin to increase it."
+                    warp_i18n::t_static!("settings-billing-auto-reload-paused-non-admin")
                 }
-                (false, true) => {
-                    "This purchase would exceed your monthly limit. Increase your limit to continue."
-                }
+                (false, true) => warp_i18n::t_static!("settings-billing-purchase-exceed-admin"),
                 (false, false) => {
-                    "This purchase would exceed your team’s monthly spend limit. Contact a team admin to increase it."
+                    warp_i18n::t_static!("settings-billing-purchase-exceed-non-admin")
                 }
             })
         } else {
@@ -1388,12 +1404,14 @@ impl BillingAndUsagePageV2View {
                         "${:.2}",
                         option.price_usd_cents_with_premium(premium_bps) as f64 / 100.0
                     );
-                    format!(
-                        "Your admin has enabled auto-reload for add-on credits. When your team's add-on credit balance runs low, Warp will automatically purchase {amount} for {price} and add them to your team's shared pool."
+                    warp_i18n::t!(
+                        "settings-billing-non-admin-autoreload-credits-known",
+                        amount = amount,
+                        price = price
                     )
                 }
                 (UsageDisplayUnit::Credits, None) => {
-                    "Your admin has enabled auto-reload for add-on credits. When your team's add-on credit balance runs low, Warp will automatically purchase add-on credits and add them to your team's shared pool.".to_string()
+                    warp_i18n::t!("settings-billing-non-admin-autoreload-credits-unknown")
                 }
                 (UsageDisplayUnit::Dollars, Some(option)) => {
                     let amount = PackAmount::of(option, unit).label();
@@ -1401,12 +1419,14 @@ impl BillingAndUsagePageV2View {
                         "${:.2}",
                         option.price_usd_cents_with_premium(premium_bps) as f64 / 100.0
                     );
-                    format!(
-                        "Your admin has enabled auto-reload. When your team's purchased usage runs low, Warp will automatically purchase {amount} for {price} and add it to your team's shared pool."
+                    warp_i18n::t!(
+                        "settings-billing-non-admin-autoreload-usage-known",
+                        amount = amount,
+                        price = price
                     )
                 }
                 (UsageDisplayUnit::Dollars, None) => {
-                    "Your admin has enabled auto-reload. When your team's purchased usage runs low, Warp will automatically purchase more and add it to your team's shared pool.".to_string()
+                    warp_i18n::t!("settings-billing-non-admin-autoreload-usage-unknown")
                 }
             };
             return AddonCreditsPanelState::AutoreloadNonAdmin {
@@ -1440,14 +1460,14 @@ impl BillingAndUsagePageV2View {
         let bg = theme.background();
         let (upgrade_suffix, contact_account_executive_text, contact_team_admin_text) = match unit {
             UsageDisplayUnit::Credits => (
-                " to purchase add-on credits.",
-                "Contact your Account Executive for more add-on credits.",
-                "Contact a team admin to enable add-on credits.",
+                warp_i18n::t!("settings-billing-v2-upgrade-credits-suffix"),
+                warp_i18n::t!("settings-billing-contact-ae"),
+                warp_i18n::t!("settings-billing-contact-admin-enable-credits"),
             ),
             UsageDisplayUnit::Dollars => (
-                " to purchase usage.",
-                "Contact your Account Executive for more usage.",
-                "Contact a team admin to enable usage purchases.",
+                warp_i18n::t!("settings-billing-v2-upgrade-usage-suffix"),
+                warp_i18n::t!("settings-billing-contact-ae-usage"),
+                warp_i18n::t!("settings-billing-contact-admin-enable-usage"),
             ),
         };
         let explanation = match restriction {
@@ -1530,7 +1550,7 @@ impl BillingAndUsagePageV2View {
         let theme = appearance.theme();
         let bg = theme.background();
         let auto_reload_header = Text::new_inline(
-            MANAGED_AUTO_RELOAD_HEADER,
+            warp_i18n::t!("settings-billing-auto-reload-enabled-header"),
             appearance.ui_font_family(),
             HEADER_FONT_SIZE,
         )
@@ -1625,13 +1645,12 @@ impl BillingAndUsagePageV2View {
                     tooltip_override_text: Some(
                         match unit {
                             UsageDisplayUnit::Credits => {
-                                "Sets the monthly limit spent on add-on credits"
+                                warp_i18n::t!("settings-billing-monthly-spend-helper")
                             }
                             UsageDisplayUnit::Dollars => {
-                                "Sets the monthly limit spent on purchased usage"
+                                warp_i18n::t!("settings-billing-monthly-spend-helper-usage")
                             }
-                        }
-                        .to_string(),
+                        },
                     ),
                 },
             );
@@ -1647,7 +1666,10 @@ impl BillingAndUsagePageV2View {
             let spend_row = Flex::row()
                 .with_cross_axis_alignment(CrossAxisAlignment::Center)
                 .with_children([
-                    ui_builder.span("Monthly spend limit").build().finish(),
+                    ui_builder
+                        .span(warp_i18n::t!("settings-billing-monthly-spend-limit"))
+                        .build()
+                        .finish(),
                     Shrinkable::new(1., Align::new(info_icon).left().finish()).finish(),
                     icon_button(
                         appearance,
@@ -1711,7 +1733,11 @@ impl BillingAndUsagePageV2View {
         let cost_dollars = bonus_grants.cents_spent as f64 / 100.0;
         let theme = appearance.theme();
 
-        let label = Text::new_inline("Purchased this month", appearance.ui_font_family(), 12.)
+        let label = Text::new_inline(
+            warp_i18n::t!("settings-billing-purchased-this-month"),
+            appearance.ui_font_family(),
+            12.,
+        )
             .with_color(theme.active_ui_text_color().into())
             .finish();
 
@@ -1726,7 +1752,7 @@ impl BillingAndUsagePageV2View {
                         appearance.ui_font_family(),
                         12.,
                     )
-                    .with_color(blended_colors::text_disabled(theme, theme.surface_1()))
+                    .with_color(internal_colors::text_disabled(theme, theme.surface_1()))
                     .finish(),
                 )
                 .with_margin_right(8.)
@@ -1739,7 +1765,7 @@ impl BillingAndUsagePageV2View {
                 appearance.ui_font_family(),
                 12.,
             )
-            .with_color(blended_colors::text_sub(theme, theme.surface_1()))
+            .with_color(internal_colors::text_sub(theme, theme.surface_1()))
             .finish(),
         );
 
@@ -1768,9 +1794,9 @@ impl BillingAndUsagePageV2View {
         let fg = theme.foreground();
         let auto_reload_enabled = state.auto_reload_enabled;
         let purchase_button_label = if self.addon_credits.purchase_loading {
-            "Buying\u{2026}"
+            warp_i18n::t!("settings-billing-buying-button")
         } else {
-            "One-time purchase"
+            warp_i18n::t!("settings-billing-one-time-purchase")
         };
         let purchase_button_font_color = state
             .purchase_disabled
@@ -1786,7 +1812,7 @@ impl BillingAndUsagePageV2View {
                 ButtonVariant::Accent,
                 self.buy_credits_mouse_states.buy_button.clone(),
             )
-            .with_text_label(purchase_button_label.to_string())
+            .with_text_label(purchase_button_label)
             .with_style(UiComponentStyles {
                 font_size: Some(14.),
                 font_weight: Some(Weight::Semibold),
@@ -1850,7 +1876,11 @@ impl BillingAndUsagePageV2View {
             );
 
             right_group.add_children([
-                Text::new_inline("Auto-reload", appearance.ui_font_family(), 14.)
+                Text::new_inline(
+                    warp_i18n::t!("settings-billing-auto-reload"),
+                    appearance.ui_font_family(),
+                    14.,
+                )
                     .with_color(fg.into())
                     .with_style(Properties::default().weight(Weight::Semibold))
                     .finish(),
@@ -2016,7 +2046,7 @@ impl BillingAndUsagePageV2View {
             .with_child(
                 Container::new(
                     Text::new_inline("Last 30 days", appearance.ui_font_family(), 14.)
-                        .with_color(blended_colors::text_sub(
+                        .with_color(internal_colors::text_sub(
                             appearance.theme(),
                             appearance.theme().surface_1(),
                         ))
@@ -2107,7 +2137,7 @@ impl BillingAndUsagePageV2View {
                         ConstrainedBox::new(
                             Icon::Conversation
                                 .to_warpui_icon(
-                                    blended_colors::text_sub(
+                                    internal_colors::text_sub(
                                         appearance.theme(),
                                         appearance.theme().surface_1(),
                                     )
@@ -2129,7 +2159,7 @@ impl BillingAndUsagePageV2View {
                             appearance.ui_font_family(),
                             14.,
                         )
-                        .with_color(blended_colors::text_sub(
+                        .with_color(internal_colors::text_sub(
                             appearance.theme(),
                             appearance.theme().surface_1(),
                         ))
@@ -2144,7 +2174,7 @@ impl BillingAndUsagePageV2View {
                         appearance.ui_font_family(),
                         14.,
                     )
-                    .with_color(blended_colors::text_disabled(
+                    .with_color(internal_colors::text_disabled(
                         appearance.theme(),
                         appearance.theme().surface_1(),
                     ))
@@ -2380,7 +2410,7 @@ impl TypedActionView for BillingAndUsagePageV2View {
                         .get(self.addon_credits.selected_denomination)
                     else {
                         self.show_toast(
-                            "Unable to enable auto-reload until pricing options load.",
+                            &warp_i18n::t!("settings-billing-autoreload-not-loaded"),
                             ToastFlavor::Error,
                             ctx,
                         );
@@ -2407,12 +2437,15 @@ impl TypedActionView for BillingAndUsagePageV2View {
                         .options
                         .get(self.addon_credits.selected_denomination)
                         .map(|option| PackAmount::of(option, unit).label())
-                        .unwrap_or_else(|| "your selected package".to_string());
-                    format!(
-                        "Auto-reload enabled. We'll refill with {amount} when your balance runs low."
+                        .unwrap_or_else(|| {
+                            warp_i18n::t!("settings-billing-your-selected-package")
+                        });
+                    warp_i18n::t!(
+                        "settings-billing-autoreload-enabled-toast",
+                        amount = amount
                     )
                 } else {
-                    "Auto-reload disabled.".to_string()
+                    warp_i18n::t!("settings-billing-autoreload-disabled-toast")
                 });
                 UserWorkspaces::handle(ctx).update(ctx, |ws, ctx| {
                     ws.update_addon_credits_settings(
@@ -2496,7 +2529,7 @@ pub(super) fn render_balance_card(
     border_color: ColorU,
 ) -> Box<dyn Element> {
     let theme = appearance.theme();
-    let sub_color = blended_colors::text_sub(theme, theme.background());
+    let sub_color = internal_colors::text_sub(theme, theme.background());
 
     let credit_count = Text::new_inline(remaining.format(), appearance.ui_font_family(), 24.)
         .with_color(theme.active_ui_text_color().into())
@@ -2504,8 +2537,11 @@ pub(super) fn render_balance_card(
         .finish();
 
     let remaining_label_text = match total {
-        Some(limit) => format!("/ {} remaining", limit.format()),
-        None => "remaining".to_string(),
+        Some(limit) => warp_i18n::t!(
+            "settings-billing-remaining-of-total",
+            total = limit.format()
+        ),
+        None => warp_i18n::t!("settings-billing-remaining-only"),
     };
     let remaining_label = Text::new_inline(remaining_label_text, appearance.ui_font_family(), 14.)
         .with_color(sub_color)

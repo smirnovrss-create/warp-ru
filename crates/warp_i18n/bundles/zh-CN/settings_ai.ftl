@@ -188,3 +188,8 @@ settings-ai-cmd-suffix-auto-open-rich-input-on-cli-agent-start = 编码智能体
 settings-ai-cmd-suffix-auto-dismiss-rich-input-after-submit = 提交提示后自动关闭富输入
 settings-ai-supergrok-connect-description = 连接你的 SuperGrok 订阅，即可通过你的 xAI 账户在 Warp Agent 中使用 Grok 模型。
 settings-ai-cmd-suffix-hash-trigger-command-search = AI 命令搜索的 '#' 触发符
+
+# 2026-12 sync
+settings-ai-cli-command-regex-placeholder = 命令（支持正则表达式）
+settings-ai-cli-comma-or = { " 或 " }
+settings-ai-rich-input-submit-ctrl-enter = 使用 Ctrl+Enter 提交富输入

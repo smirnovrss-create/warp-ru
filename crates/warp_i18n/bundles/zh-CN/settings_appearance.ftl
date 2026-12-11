@@ -97,3 +97,11 @@ settings-appearance-cmd-suffix-focus-follows-mouse = 焦点跟随鼠标
 settings-appearance-cmd-suffix-zen-mode = 禅模式
 settings-appearance-cmd-suffix-vertical-tabs = 垂直标签布局
 settings-appearance-cmd-suffix-ligatures = 连字渲染
+
+# 2026-12 sync
+settings-appearance-edit-toolbar = 编辑工具栏
+settings-appearance-toolbar-tabs-panel = 标签页面板
+settings-appearance-toolbar-tools-panel = 工具面板
+settings-appearance-toolbar-agent-management = Agent 管理
+settings-appearance-toolbar-code-review = 代码审查
+settings-appearance-toolbar-notifications = 通知

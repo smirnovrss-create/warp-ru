@@ -1,6 +1,8 @@
+use warp_graphql_schema::schema;
+
 use super::object::ObjectType;
 use super::platform_error::PlatformErrorInfoResponse;
-use crate::{RemoteString, response_context::ResponseContext, schema};
+use crate::{RemoteString, response_context::ResponseContext};
 
 #[derive(cynic::QueryFragment, Debug)]
 pub struct UserFacingError {

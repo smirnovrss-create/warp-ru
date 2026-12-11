@@ -33,3 +33,4 @@ misc-notebook-menu-open-on-desktop = Открыть в приложении
 misc-notebook-menu-duplicate = Дублировать
 misc-notebook-menu-export = Экспорт
 misc-notebook-menu-trash = В корзину
+misc-lightbox-fit = По размеру

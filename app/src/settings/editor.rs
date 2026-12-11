@@ -104,8 +104,8 @@ pub enum CodeEditorLineNumberMode {
 impl CodeEditorLineNumberMode {
     pub fn dropdown_item_label(&self) -> &'static str {
         match self {
-            Self::Absolute => "Absolute",
-            Self::Relative => "Relative",
+            Self::Absolute => warp_i18n::t_static!("settings-code-line-number-absolute"),
+            Self::Relative => warp_i18n::t_static!("settings-code-line-number-relative"),
         }
     }
 }

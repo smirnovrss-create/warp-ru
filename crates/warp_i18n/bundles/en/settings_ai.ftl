@@ -188,3 +188,6 @@ settings-ai-cmd-suffix-auto-open-rich-input-on-cli-agent-start = auto open Rich 
 settings-ai-cmd-suffix-auto-dismiss-rich-input-after-submit = auto dismiss Rich Input after prompt submission
 settings-ai-supergrok-connect-description = Connect your SuperGrok plan to use Grok models in the Warp Agent through your xAI account.
 settings-ai-cmd-suffix-hash-trigger-command-search = '#' trigger for AI command search
+settings-ai-cli-command-regex-placeholder = command (supports regex)
+settings-ai-cli-comma-or = { ", or " }
+settings-ai-rich-input-submit-ctrl-enter = Submit Rich Input with Ctrl+Enter

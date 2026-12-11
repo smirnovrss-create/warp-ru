@@ -8,22 +8,26 @@ use ai::index::full_source_code_embedding::store_client::{IntermediateNode, Stor
 use ai::index::full_source_code_embedding::{
     self, CodebaseContextConfig, ContentHash, EmbeddingConfig, NodeHash, RepoMetadata,
 };
+use ai_types::{AmbientAgentTaskId, WarpAiExecutionContext};
 use anyhow::{Context as _, anyhow};
 use async_trait::async_trait;
 use base64::Engine;
 use bytes::Bytes;
 use chrono::{DateTime, Utc};
-use cloud_object_models::CodeForge;
+use cloud_object_models::{AgentConfigSnapshot, CodeForge};
+#[cfg(not(feature = "agent_mode_evals"))]
+use cloud_objects::ids::ServerId;
 use cynic::{MutationBuilder, QueryBuilder};
 use itertools::Itertools;
 #[cfg(test)]
 use mockall::automock;
+use persistence::model::ConversationUsageMetadata;
 use prost::Message;
 use warp_core::channel::ChannelState;
-use warp_core::features::FeatureFlag;
 use warp_errors::report_error;
+use warp_features::FeatureFlag;
 use warp_graphql::ai::{AgentTaskState, PlatformErrorCode};
-use warp_graphql::client::Operation;
+use warp_graphql::client::{Operation, get_request_context, get_user_facing_error_message};
 use warp_graphql::error::{UserFacingError, UserFacingErrorInterface};
 use warp_graphql::mutations::confirm_file_artifact_upload::{
     ConfirmFileArtifactUpload, ConfirmFileArtifactUploadInput, ConfirmFileArtifactUploadResult,
@@ -143,7 +147,7 @@ use warp_graphql::queries::task_restricted_git_credentials::{
     RestrictedTaskGitCredentialsVariables, TaskGitCredentialProvider,
 };
 #[cfg(not(target_family = "wasm"))]
-use warp_graphql::queries::task_secrets::{ManagedSecretValue, TaskSecretsInput};
+use warp_graphql::queries::task_secrets::TaskSecretsInput;
 use warp_multi_agent_api::{ConversationData, LifecycleEventType};
 use warp_server_client::PresignedDownloadResponse;
 
@@ -159,12 +163,10 @@ use crate::ai::agent::conversation::{
     AIAgentConversationFormat, AIAgentHarness, AIAgentSerializedBlockFormat,
     ServerAIConversationMetadata,
 };
-use crate::ai::ambient_agents::AmbientAgentTaskId;
 // Re-export ambient agent types for backwards compatibility
+pub use crate::ai::ambient_agents::task::{AttachmentInput, TaskAttachment};
 pub use crate::ai::ambient_agents::{
-    AgentConfigSnapshot, AgentSource, AmbientAgentTask, AmbientAgentTaskState, ExecutionLocation,
-    TaskStatusMessage,
-    task::{AttachmentInput, TaskAttachment},
+    AgentSource, AmbientAgentTask, AmbientAgentTaskState, ExecutionLocation, TaskStatusMessage,
 };
 use crate::ai::artifacts::Artifact;
 use crate::ai::generate_code_review_content::api::{
@@ -180,27 +182,21 @@ use crate::ai::request_usage_model::RequestLimitInfo;
 #[cfg(not(feature = "agent_mode_evals"))]
 use crate::ai::request_usage_model::WorkspaceIncludedUsage;
 use crate::ai::{AICreditAvailability, RequestUsageInfo};
-use crate::ai_assistant::execution_context::WarpAiExecutionContext;
 use crate::ai_assistant::requests::GenerateDialogueResult;
 use crate::ai_assistant::utils::TranscriptPart;
 use crate::ai_assistant::{AIGeneratedCommand, GenerateCommandsFromNaturalLanguageError};
 use crate::drive::workflows::ai_assist::{GeneratedCommandMetadata, GeneratedCommandMetadataError};
-use crate::persistence::model::ConversationUsageMetadata;
-use crate::server::graphql::{get_request_context, get_user_facing_error_message};
 use crate::server::team_scope::RequestTeamScope;
 use crate::terminal::model::block::SerializedBlock;
 #[cfg(not(feature = "agent_mode_evals"))]
-use crate::{
-    server::ids::ServerId,
-    workspaces::{gql_convert::PLACEHOLDER_WORKSPACE_UID, workspace::WorkspaceUid},
-};
+use crate::workspaces::{gql_convert::PLACEHOLDER_WORKSPACE_UID, workspace::WorkspaceUid};
 
 const AI_ASSISTANT_REQUEST_TIMEOUT_SECONDS: u64 = 30;
 
 #[cfg(not(target_family = "wasm"))]
 pub(crate) struct ExecutionBootstrapData {
     pub config: ExecutionConfiguration,
-    pub secrets: anyhow::Result<HashMap<String, ManagedSecretValue>>,
+    pub secrets: anyhow::Result<warp_managed_secrets::client::TaskStartupSecrets>,
     pub attachments: anyhow::Result<Vec<TaskAttachment>>,
 }
 
@@ -464,6 +460,12 @@ pub struct AgentMessageHeader {
     pub read_at: Option<String>,
 }
 
+#[derive(Debug, Clone, serde::Serialize)]
+struct MarkAgentInputsDeliveredRequest<'a> {
+    message_ids: &'a [String],
+    lifecycle_event_ids: &'a [String],
+}
+
 #[cfg(not(target_family = "wasm"))]
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub(crate) struct UndeliveredAgentMessage {
@@ -473,6 +475,100 @@ pub(crate) struct UndeliveredAgentMessage {
     pub body: String,
     pub sent_at: String,
     pub delegated_github_coauthor_user_uid: Option<String>,
+}
+
+#[cfg(not(target_family = "wasm"))]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+struct PendingAgentInputsResponse {
+    #[serde(default)]
+    items: Vec<PendingAgentInput>,
+}
+
+#[cfg(not(target_family = "wasm"))]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum PendingLifecycleEventType {
+    InProgress,
+    Succeeded,
+    Failed,
+    Errored,
+    Blocked,
+    Cancelled,
+    WaitedOn,
+    Other(String),
+}
+
+#[cfg(not(target_family = "wasm"))]
+impl PendingLifecycleEventType {
+    pub(crate) fn as_prompt_str(&self) -> &str {
+        match self {
+            Self::InProgress => "in_progress",
+            Self::Succeeded => "succeeded",
+            Self::Failed => "failed",
+            Self::Errored => "errored",
+            Self::Blocked => "blocked",
+            Self::Cancelled => "cancelled",
+            Self::WaitedOn => "waiting",
+            Self::Other(other) => other.as_str(),
+        }
+    }
+}
+
+#[cfg(not(target_family = "wasm"))]
+impl<'de> serde::Deserialize<'de> for PendingLifecycleEventType {
+    fn deserialize<D: serde::Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        let value = String::deserialize(deserializer)?;
+        Ok(match value.as_str() {
+            "run_in_progress" | "run_started" | "run_restarted" => Self::InProgress,
+            "run_succeeded" | "run_idle" => Self::Succeeded,
+            "run_failed" => Self::Failed,
+            "run_errored" => Self::Errored,
+            "run_blocked" => Self::Blocked,
+            "run_cancelled" => Self::Cancelled,
+            "run_waited_on" | "waiting" => Self::WaitedOn,
+            _ => Self::Other(value),
+        })
+    }
+}
+
+#[cfg(not(target_family = "wasm"))]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub(crate) struct PendingLifecycleEventDetail {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub error_message: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub blocked_action: Option<String>,
+}
+
+#[cfg(not(target_family = "wasm"))]
+impl PendingLifecycleEventDetail {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.reason.is_none() && self.error_message.is_none() && self.blocked_action.is_none()
+    }
+}
+
+#[cfg(not(target_family = "wasm"))]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+pub(crate) enum PendingAgentInput {
+    Message {
+        id: String,
+        sender_run_id: String,
+        subject: String,
+        body: String,
+        sent_at: String,
+        #[serde(default)]
+        delegated_github_coauthor_user_uid: Option<String>,
+    },
+    LifecycleEvent {
+        id: String,
+        sender_run_id: String,
+        event_type: PendingLifecycleEventType,
+        occurred_at: String,
+        #[serde(default)]
+        detail: Option<PendingLifecycleEventDetail>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -2120,9 +2216,12 @@ impl ServerApi {
     ) -> anyhow::Result<ExecutionBootstrapData> {
         let operation = ExecutionBootstrap::build_with_capabilities(ExecutionBootstrapVariables {
             execution_id: execution_id.to_string().into(),
+            supports_assignment_commands: true,
             supports_deferred_repositories,
             supports_session_agent_messages: FeatureFlag::SessionAgentMessages.is_enabled(),
+            supports_session_lifecycle_events: FeatureFlag::SessionLifecycleEvents.is_enabled(),
             secrets_input: TaskSecretsInput {
+                include_gateway: Some(true),
                 task_id: task_id.to_string().into(),
                 workload_token,
             },
@@ -2148,9 +2247,15 @@ impl ServerApi {
             .session_agent_messages
             .unwrap_or(false)
             .then(|| task_id.to_owned());
+        *self.session_lifecycle_task.lock() = config
+            .session_lifecycle_events
+            .unwrap_or(false)
+            .then(|| task_id.to_owned());
         Ok(ExecutionBootstrapData {
             config,
-            secrets: super::managed_secrets::task_secrets_from_result(response.task_secrets),
+            secrets: super::managed_secrets::task_startup_secrets_from_result(
+                response.task_secrets,
+            ),
             attachments,
         })
     }
@@ -2220,6 +2325,23 @@ impl ServerApi {
         .map_err(Into::into)
     }
 
+    #[cfg(not(target_family = "wasm"))]
+    pub(crate) async fn list_pending_agent_inputs_for_task(
+        &self,
+        task_id: &AmbientAgentTaskId,
+        limit: usize,
+    ) -> anyhow::Result<Vec<PendingAgentInput>> {
+        let response: PendingAgentInputsResponse = self
+            .get_public_api_response_for_task(
+                task_id,
+                &format!("harness-support/pending-inputs?limit={limit}"),
+            )
+            .await?
+            .json()
+            .await?;
+        Ok(response.items)
+    }
+
     pub(crate) async fn mark_message_delivered_for_task(
         &self,
         task_id: &AmbientAgentTaskId,
@@ -2229,6 +2351,27 @@ impl ServerApi {
             task_id,
             &format!("agent/messages/{message_id}/delivered"),
             &(),
+        )
+        .await?;
+        Ok(())
+    }
+
+    pub(crate) async fn mark_agent_inputs_delivered_for_task(
+        &self,
+        task_id: &AmbientAgentTaskId,
+        message_ids: &[String],
+        lifecycle_event_ids: &[String],
+    ) -> anyhow::Result<()> {
+        if message_ids.is_empty() && lifecycle_event_ids.is_empty() {
+            return Ok(());
+        }
+        self.post_public_api_response_for_task(
+            task_id,
+            "harness-support/inputs/delivered",
+            &MarkAgentInputsDeliveredRequest {
+                message_ids,
+                lifecycle_event_ids,
+            },
         )
         .await?;
         Ok(())

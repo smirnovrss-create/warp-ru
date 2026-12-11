@@ -10,9 +10,9 @@ settings-teams-leave-team-button = 离开团队
 settings-teams-delete-team-button = 删除团队
 settings-teams-create-button = 创建
 settings-teams-approve-domains-placeholder = 域名，逗号分隔
-settings-teams-emails-placeholder = 邮箱，逗号分隔
+settings-teams-emails-placeholder = 输入邮箱地址
 settings-teams-approve-domains-button = 设置
-settings-teams-send-email-invites-button = 邀请
+settings-teams-send-email-invites-button = 发送
 
 # 校验 / 提示
 settings-teams-invalid-domains-instructions = 部分提供的域名无效，或已被添加。
@@ -93,7 +93,7 @@ settings-teams-section-create-a-team = 创建团队
 settings-teams-section-or-join-existing = 或者加入公司内现有的团队
 settings-teams-subsection-invite-team-members = 邀请团队成员
 settings-teams-subsection-by-link = 通过链接
-settings-teams-subsection-by-email = 通过邮件
+settings-teams-subsection-by-email = 通过邮件邀请
 settings-teams-subsection-by-discovery = 通过发现
 
 # 方案 / 计费
@@ -130,3 +130,6 @@ settings-teams-no-joinable-teams-header = 当前没有可加入的团队。
 settings-teams-no-teams-to-join-description = 请联系管理员加入团队，以获得更多功能。
 settings-teams-admin-panel-cta-link = 前往管理面板
 settings-teams-admin-panel-cta-trailing = 以管理和创建新团队。
+
+# 2026-12 sync
+settings-teams-invite-by-email-instructions = 发送电子邮件邀请加入团队。多个地址请用逗号分隔。邀请有效期为 7 天。

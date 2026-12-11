@@ -115,3 +115,20 @@ settings-code-choose-layout = 选择在 Warp 中打开文件的布局
 settings-code-group-files-header = 将文件归组到单个编辑器窗格
 settings-code-group-files-desc = 启用后，在同一标签页中打开的文件将自动归组到单个编辑器窗格。
 settings-code-open-markdown-viewer = 默认在 Warp 的 Markdown 查看器中打开 Markdown 文件
+
+# 2026-12 sync
+settings-code-show-hidden-files = 在项目资源管理器中显示隐藏文件
+settings-code-show-hidden-files-desc = 在项目资源管理器中显示点文件和隐藏文件（以 . 开头）。
+settings-code-format-on-save = 保存时格式化（需要活动的语言服务器）
+settings-code-format-on-save-desc = 仅当文件有活动语言服务器时适用。保存时使用语言服务器自动格式化文件；其他 LSP 功能（悬停、转到定义、引用、诊断）不受影响。
+settings-code-auto-save = 自动保存
+settings-code-auto-save-desc = 在 Warp 文本编辑器中，输入时以及编辑器失去焦点时自动保存更改。
+settings-code-line-numbers = 代码编辑器行号：
+settings-code-line-number-absolute = 绝对
+settings-code-line-number-relative = 相对
+settings-code-cmd-suffix-auto-open-review = 自动打开代码审查面板
+settings-code-cmd-suffix-review-button = 代码审查按钮
+settings-code-cmd-suffix-diff-stats = 代码审查按钮上的差异统计
+settings-code-cmd-suffix-project-explorer = 项目浏览器
+settings-code-cmd-suffix-global-search = 全局文件搜索
+settings-code-cmd-suffix-show-hidden-files = 在项目浏览器中显示隐藏文件

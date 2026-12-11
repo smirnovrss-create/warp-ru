@@ -1,4 +1,5 @@
 use pathfinder_color::ColorU;
+use warp_core::ui::appearance::Appearance;
 use warp_core::ui::theme::color::internal_colors;
 use warpui::elements::{
     Border, ConstrainedBox, Container, CornerRadius, Expanded, Flex, MainAxisAlignment,
@@ -9,20 +10,31 @@ use warpui::text_layout::ClipConfig;
 use warpui::{AppContext, Element, SingletonEntity as _};
 
 use crate::ai::llms::LLMSpec;
-use crate::appearance::Appearance;
 use crate::terminal::input::inline_menu::styles as inline_styles;
 
 const CORNER_RADIUS: f32 = 4.0;
 const ROW_SPACING: f32 = 12.0;
 
-pub const MODEL_SPECS_TITLE: &str = "Model Specs";
-pub const MODEL_SPECS_DESCRIPTION: &str = "Warp's benchmarks for how well a model performs in our harness, the rate at which it consumes credits, and task speed.";
+pub fn model_specs_title() -> &'static str {
+    warp_i18n::t_static!("ai-ui-model-specs-title")
+}
+pub fn model_specs_description() -> &'static str {
+    warp_i18n::t_static!("ai-ui-model-specs-desc")
+}
 
-pub const REASONING_LEVEL_TITLE: &str = "Reasoning level";
-pub const REASONING_LEVEL_DESCRIPTION: &str = "Increased reasoning levels consume more credits and have higher latency, but higher performance for complicated tasks.";
+pub fn reasoning_level_title() -> &'static str {
+    warp_i18n::t_static!("ai-ui-reasoning-level-title")
+}
+pub fn reasoning_level_description() -> &'static str {
+    warp_i18n::t_static!("ai-ui-reasoning-level-desc")
+}
 
-pub const CUSTOM_MODEL_ROUTER_TITLE: &str = "Custom Model Router";
-pub const CUSTOM_MODEL_ROUTER_DESCRIPTION: &str = "Routes each request to a concrete model based on your routing rules, rather than using a single fixed model.";
+pub fn custom_model_router_title() -> &'static str {
+    warp_i18n::t_static!("ai-ui-custom-router-title")
+}
+pub fn custom_model_router_description() -> &'static str {
+    warp_i18n::t_static!("ai-ui-custom-router-desc")
+}
 
 pub enum CostRow {
     Bar {
@@ -52,7 +64,7 @@ pub fn render_model_spec_scores(
     // entirely rather than implying we have data we don't.
     if let Some(s) = spec {
         rows.push(render_score_row(
-            "Intelligence",
+            warp_i18n::t_static!("ai-ui-model-score-intelligence"),
             ScoreRowKind::Bar {
                 value: Some(s.quality),
             },
@@ -60,7 +72,7 @@ pub fn render_model_spec_scores(
             app,
         ));
         rows.push(render_score_row(
-            "Speed",
+            warp_i18n::t_static!("ai-ui-model-score-speed"),
             ScoreRowKind::Bar {
                 value: Some(s.speed),
             },
@@ -74,7 +86,7 @@ pub fn render_model_spec_scores(
             // Only show the cost bar when we actually have a numeric estimate.
             if value.is_some() {
                 rows.push(render_score_row(
-                    "Cost",
+                    warp_i18n::t_static!("ai-ui-model-score-cost"),
                     ScoreRowKind::Bar { value },
                     layout.bg_bar_color,
                     app,
@@ -86,7 +98,7 @@ pub fn render_model_spec_scores(
             manage_button,
         } => {
             rows.push(render_score_row(
-                "Cost",
+                warp_i18n::t_static!("ai-ui-model-score-cost"),
                 ScoreRowKind::BilledToProvider {
                     label,
                     manage_button,

@@ -55,8 +55,8 @@ impl LocalControlMode {
 
     pub fn as_dropdown_label(self) -> &'static str {
         match self {
-            Self::Disabled => "Disabled",
-            Self::Enabled => "Enabled",
+            Self::Disabled => warp_i18n::t_static!("settings-scripting-mode-disabled"),
+            Self::Enabled => warp_i18n::t_static!("settings-scripting-mode-enabled"),
         }
     }
 }

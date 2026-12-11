@@ -1,4 +1,4 @@
-use crate::{appearance::Appearance, terminal::view::TerminalAction};
+use warp_core::ui::appearance::Appearance;
 use warp_i18n::t;
 use warpui::Element;
 use warpui::elements::MouseStateHandle;
@@ -8,6 +8,7 @@ use super::{
     InlineBannerStyle, InlineBannerTextButton, InlineBannerTextButtonVariant,
     render_inline_block_list_banner,
 };
+use crate::terminal::view::TerminalAction;
 
 pub struct AwsBedrockLoginBannerState {
     pub id: usize,
@@ -80,7 +81,7 @@ pub fn render_aws_bedrock_login_banner(
             buttons,
             close_button: Some(close_button),
             header_icon: Some(InlineBannerIcon {
-                asset_path: crate::ui_components::icons::Icon::Cloud.into(),
+                asset_path: warp_core::ui::icons::Icon::Cloud.into(),
                 aspect_ratio: 1.0,
                 color_override: None,
             }),

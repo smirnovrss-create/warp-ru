@@ -33,3 +33,4 @@ misc-notebook-menu-open-on-desktop = Open on Desktop
 misc-notebook-menu-duplicate = Duplicate
 misc-notebook-menu-export = Export
 misc-notebook-menu-trash = Trash
+misc-lightbox-fit = Fit

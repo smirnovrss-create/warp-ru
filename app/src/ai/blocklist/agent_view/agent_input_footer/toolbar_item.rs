@@ -1,12 +1,12 @@
 use serde::{Deserialize, Serialize};
+use warp_core::ui::icons::Icon;
+use warp_features::FeatureFlag;
 use warpui::SingletonEntity;
 
 use super::editor::AgentToolbarEditorMode;
 use crate::context_chips::{ContextChipKind, agent_footer_available_chips, available_chips};
-use crate::features::FeatureFlag;
 use crate::settings::{AISettings, CodeSettings};
 use crate::terminal::shared_session::SharedSessionStatus;
-use crate::ui_components::icons::Icon;
 use crate::workspaces::user_workspaces::UserWorkspaces;
 use crate::workspaces::workspace::ChargeUnit;
 
@@ -123,19 +123,19 @@ impl AgentToolbarItemKind {
 
     pub fn display_label(&self) -> &'static str {
         match self {
-            Self::ContextChip(_) => "Context Chip",
-            Self::ModelSelector => "Model Selector",
-            Self::NLDToggle => "Autodetection",
-            Self::VoiceInput => "Voice Input",
-            Self::FileAttach => "Attach File",
-            Self::ContextWindowUsage => "Context Usage",
-            Self::UsageSummary => "Conversation Usage",
-            Self::FileExplorer => "File Explorer",
-            Self::RichInput => "Rich Input",
+            Self::ContextChip(_) => warp_i18n::t_static!("ai-ui-toolbar-context-chip"),
+            Self::ModelSelector => warp_i18n::t_static!("ai-ui-toolbar-model-selector"),
+            Self::NLDToggle => warp_i18n::t_static!("ai-ui-toolbar-autodetection"),
+            Self::VoiceInput => warp_i18n::t_static!("ai-ui-toolbar-voice-input"),
+            Self::FileAttach => warp_i18n::t_static!("ai-ui-toolbar-attach-file"),
+            Self::ContextWindowUsage => warp_i18n::t_static!("ai-ui-toolbar-context-usage"),
+            Self::UsageSummary => warp_i18n::t_static!("ai-ui-toolbar-conversation-usage"),
+            Self::FileExplorer => warp_i18n::t_static!("ai-ui-toolbar-file-explorer"),
+            Self::RichInput => warp_i18n::t_static!("ai-ui-toolbar-rich-input"),
             Self::ShareSession => "/remote-control",
-            Self::Settings => "Settings",
-            Self::FastForwardToggle => "Fast Forward",
-            Self::HandoffToCloud => "Hand off to cloud",
+            Self::Settings => warp_i18n::t_static!("ai-ui-toolbar-settings"),
+            Self::FastForwardToggle => warp_i18n::t_static!("ai-ui-toolbar-fast-forward"),
+            Self::HandoffToCloud => warp_i18n::t_static!("ai-ui-toolbar-handoff-cloud"),
         }
     }
 

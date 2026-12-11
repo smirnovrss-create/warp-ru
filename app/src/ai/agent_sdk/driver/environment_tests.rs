@@ -1,7 +1,7 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
-use cloud_object_models::CodeForge;
+use cloud_object_models::{AmbientAgentEnvironment, CodeForge, SourceRepo};
 use command::blocking::Command;
 use futures::channel::oneshot;
 use futures::executor::block_on;
@@ -11,6 +11,7 @@ use warp_cli::agent::{
     RepositoryForge, RepositoryHeadRef, RepositoryIdentity, RepositoryPreparationOverride,
 };
 use warp_core::command::ExitCode;
+use warp_terminal::shell::ShellType;
 
 use super::super::environment_checkout_protocol::{
     CheckoutBatch, CheckoutFailureKind, CheckoutOutcome, CheckoutReport, CheckoutRequest,
@@ -27,8 +28,6 @@ use super::{
     validate_repository_preparation_overrides,
 };
 use crate::ai::agent_sdk::driver::AgentDriverError;
-use crate::ai::cloud_environments::{AmbientAgentEnvironment, SourceRepo};
-use crate::terminal::shell::ShellType;
 
 fn checkout_outcome(
     index: usize,
@@ -44,6 +43,63 @@ fn checkout_outcome(
             .is_none()
             .then(|| "0123456789abcdef0123456789abcdef01234567".to_owned()),
     }
+}
+
+#[test]
+fn assignment_command_failure_redacts_command_and_output() {
+    let error = super::ShellCommandKind::Assignment.classify_error(setup_command_failure(
+        "./configure AKIAIOSFODNN7EXAMPLE".into(),
+        Some("failed with AKIAIOSFODNN7EXAMPLE".into()),
+    ));
+    assert!(matches!(
+        &error,
+        PrepareEnvironmentError::AssignmentCommand { .. }
+    ));
+    assert!(!format!("{error:?}").contains("AKIAIOSFODNN7EXAMPLE"));
+    assert!(
+        error
+            .to_string()
+            .starts_with("Failed to run assignment command:")
+    );
+}
+
+#[test]
+fn assignment_shell_exit_redacts_command() {
+    let error = super::ShellCommandKind::Assignment.classify_error(
+        PrepareEnvironmentError::TerminalDriver {
+            source: AgentDriverError::SetupCommandExitedShell {
+                command: "exit # AKIAIOSFODNN7EXAMPLE".into(),
+            },
+        },
+    );
+    assert!(matches!(
+        &error,
+        PrepareEnvironmentError::AssignmentCommandExitedShell { .. }
+    ));
+    assert!(!format!("{error:?}").contains("AKIAIOSFODNN7EXAMPLE"));
+}
+
+#[test]
+fn assignment_timeout_preserves_phase_and_redaction() {
+    let error = block_on(await_setup_phase::<()>(
+        2,
+        "./configure AKIAIOSFODNN7EXAMPLE",
+        SetupCommandPhase::ResetWorkingDirectory,
+        pending(),
+        ready(()),
+    ))
+    .unwrap_err();
+    let error = super::ShellCommandKind::Assignment.classify_error(error);
+    assert!(matches!(
+        &error,
+        PrepareEnvironmentError::AssignmentCommandTimedOut {
+            command_index: 2,
+            phase: SetupCommandPhase::ResetWorkingDirectory,
+            timeout_seconds: 30,
+            ..
+        }
+    ));
+    assert!(!format!("{error:?}").contains("AKIAIOSFODNN7EXAMPLE"));
 }
 
 fn checkout_result(outcomes: Vec<CheckoutOutcome>) -> CheckoutHelperResult {
@@ -367,6 +423,7 @@ fn deferred_policy_keeps_same_name_identities_for_unused_target_selection() {
             "execution".into(),
             root.path().to_owned(),
             true,
+            &[],
         )
         .unwrap();
     let policy = workspace.preparation_policy.unwrap();
@@ -538,7 +595,7 @@ fn head_probe_timeout_preserves_later_snapshot_repositories() {
     use nix::sys::stat::Mode;
     use nix::unistd::mkfifo;
     use warp_cli::environment_checkout::EnvironmentCheckoutArgs;
-    use warp_core::features::FeatureFlag;
+    use warp_features::FeatureFlag;
 
     let _mirrors = FeatureFlag::GitMirrorCache.override_enabled(false);
     let directory = tempfile::tempdir().unwrap();
@@ -657,6 +714,7 @@ fn checkout_batch<const COUNT: usize>(checkout_names: [&str; COUNT]) -> Checkout
             .map(|checkout_name| CheckoutRequest {
                 expected_sha: None,
                 remove_origin: false,
+                reuse_objects_from: None,
 
                 source: RepositoryIdentity {
                     code_forge: RepositoryForge::GitHub,
@@ -1984,6 +2042,7 @@ fn deferred_inventory_keeps_source_path_and_all_frozen_preparation() {
             "execution".into(),
             root.path().to_owned(),
             true,
+            &[],
         )
         .unwrap();
     let policy = workspace.preparation_policy.unwrap();

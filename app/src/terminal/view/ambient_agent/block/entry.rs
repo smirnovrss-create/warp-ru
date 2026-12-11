@@ -1,7 +1,9 @@
+use ai_types::AmbientAgentTaskId;
 use settings::Setting;
 use warp_core::send_telemetry_from_ctx;
 use warp_core::ui::Icon;
 use warp_core::ui::appearance::Appearance;
+use warp_core::ui::theme::color::internal_colors;
 use warpui::elements::{
     ConstrainedBox, Container, CrossAxisAlignment, Flex, Hoverable, MainAxisSize, MouseStateHandle,
     ParentElement, Shrinkable, Text,
@@ -18,14 +20,12 @@ use warpui::{
 use super::super::{AmbientAgentViewModelEvent, Status};
 use crate::ai::agent::conversation::ConversationStatus;
 use crate::ai::agent_conversations_model::{AgentConversationsModel, AgentConversationsModelEvent};
-use crate::ai::ambient_agents::AmbientAgentTaskId;
 use crate::ai::ambient_agents::telemetry::{CloudAgentTelemetryEvent, CloudModeEntryPoint};
 use crate::ai::blocklist::agent_view::{AgentViewEntryOrigin, render_block_container};
 use crate::pane_group::pane::{PaneConfiguration, PaneConfigurationEvent, PaneStack};
 use crate::terminal::view::ambient_agent::AmbientAgentViewModel;
 use crate::terminal::{BlockListSettings, TerminalManager, TerminalView};
 use crate::ui_components::agent_icon::terminal_view_agent_icon_variant;
-use crate::ui_components::blended_colors;
 use crate::ui_components::icon_with_status::{IconWithStatusVariant, render_icon_with_status};
 const DEFAULT_CLOUD_AGENT_TITLE: &str = "New cloud agent";
 
@@ -138,8 +138,10 @@ impl AmbientAgentEntryBlock {
 
     fn meaningful_title(title: &str) -> Option<String> {
         let title = title.trim();
-        (!title.is_empty() && !title.eq_ignore_ascii_case(DEFAULT_CLOUD_AGENT_TITLE))
-            .then(|| title.to_owned())
+        (!title.is_empty()
+            && !title.eq_ignore_ascii_case(DEFAULT_CLOUD_AGENT_TITLE)
+            && !title.eq_ignore_ascii_case(warp_i18n::t_static!("ai-ui-ambient-new-cloud-agent")))
+        .then(|| title.to_owned())
     }
 
     fn title_from_task_data(&self, app: &AppContext) -> Option<String> {
@@ -167,7 +169,7 @@ impl AmbientAgentEntryBlock {
             .and_then(|title| Self::meaningful_title(&title))
             .or_else(|| self.title_from_task_data(app))
             .or_else(|| self.title_from_spawn_request(app))
-            .unwrap_or_else(|| DEFAULT_CLOUD_AGENT_TITLE.to_owned())
+            .unwrap_or_else(|| warp_i18n::t!("ai-ui-ambient-new-cloud-agent"))
     }
 
     fn ambient_agent_view_model<'a>(
@@ -184,11 +186,15 @@ impl AmbientAgentEntryBlock {
     fn detail_text(&self, app: &AppContext) -> Option<&'static str> {
         match self.ambient_agent_view_model(app)?.status() {
             Status::Setup | Status::Composing => None,
-            Status::WaitingForSession { .. } => Some("Starting environment..."),
-            Status::AgentRunning => Some("Agent is working on task"),
-            Status::Failed { .. } => Some("Agent failed"),
-            Status::NeedsGithubAuth { .. } => Some("Authentication required"),
-            Status::Cancelled { .. } => Some("Cancelled"),
+            Status::WaitingForSession { .. } => {
+                Some(warp_i18n::t_static!("ai-ui-ambient-starting-env"))
+            }
+            Status::AgentRunning => Some(warp_i18n::t_static!("ai-ui-ambient-working")),
+            Status::Failed { .. } => Some(warp_i18n::t_static!("ai-ui-ambient-failed")),
+            Status::NeedsGithubAuth { .. } => {
+                Some(warp_i18n::t_static!("ai-ui-ambient-auth-required"))
+            }
+            Status::Cancelled { .. } => Some(warp_i18n::t_static!("ai-ui-ambient-cancelled")),
         }
     }
 
@@ -200,7 +206,7 @@ impl AmbientAgentEntryBlock {
             }
             Status::Failed { .. } => Some(ConversationStatus::Error),
             Status::NeedsGithubAuth { .. } => Some(ConversationStatus::Blocked {
-                blocked_action: "GitHub authentication required".to_owned(),
+                blocked_action: warp_i18n::t!("ai-ui-ambient-github-auth-required"),
             }),
             Status::Cancelled { .. } => Some(ConversationStatus::Cancelled),
         }
@@ -279,7 +285,7 @@ impl View for AmbientAgentEntryBlock {
                         appearance.ui_font_family(),
                         appearance.ui_font_size(),
                     )
-                    .with_color(blended_colors::text_sub(theme, theme.background()))
+                    .with_color(internal_colors::text_sub(theme, theme.background()))
                     .soft_wrap(false)
                     .with_clip(ClipConfig::ellipsis())
                     .finish(),
@@ -317,9 +323,9 @@ impl View for AmbientAgentEntryBlock {
 
         Hoverable::new(self.state_handles.block.clone(), move |hoverable_state| {
             let background = if hoverable_state.is_hovered() {
-                blended_colors::fg_overlay_2(appearance.theme())
+                internal_colors::fg_overlay_2(appearance.theme())
             } else {
-                blended_colors::fg_overlay_1(appearance.theme())
+                internal_colors::fg_overlay_1(appearance.theme())
             };
             render_block_container(
                 AgentViewEntryOrigin::CloudAgent,

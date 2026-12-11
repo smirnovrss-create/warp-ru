@@ -1,11 +1,11 @@
 use serde::{Deserialize, Serialize};
 use settings::Setting as _;
+use warp_core::ui::icons::Icon;
+use warp_features::FeatureFlag;
+use warp_server_auth::auth_state::AuthStateProvider;
 use warpui::{AppContext, SingletonEntity};
 
-use crate::auth::AuthStateProvider;
-use crate::features::FeatureFlag;
 use crate::settings::AISettings;
-use crate::ui_components::icons::Icon;
 use crate::workspace::tab_settings::TabSettings;
 
 /// A configurable item in the vertical tabs header toolbar.
@@ -36,11 +36,15 @@ pub enum HeaderToolbarItemKind {
 impl HeaderToolbarItemKind {
     pub fn display_label(&self) -> &'static str {
         match self {
-            Self::TabsPanel => "Tabs Panel",
-            Self::ToolsPanel => "Tools Panel",
-            Self::AgentManagement => "Agent Management",
-            Self::CodeReview => "Code Review",
-            Self::NotificationsMailbox => "Notifications",
+            Self::TabsPanel => warp_i18n::t_static!("settings-appearance-toolbar-tabs-panel"),
+            Self::ToolsPanel => warp_i18n::t_static!("settings-appearance-toolbar-tools-panel"),
+            Self::AgentManagement => {
+                warp_i18n::t_static!("settings-appearance-toolbar-agent-management")
+            }
+            Self::CodeReview => warp_i18n::t_static!("settings-appearance-toolbar-code-review"),
+            Self::NotificationsMailbox => {
+                warp_i18n::t_static!("settings-appearance-toolbar-notifications")
+            }
         }
     }
 

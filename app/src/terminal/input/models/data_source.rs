@@ -1,3 +1,5 @@
+use ai::llm_id::LLMId;
+use ai::llm_provider::LLMProvider;
 use fuzzy_match::{FuzzyMatchResult, match_indices_case_insensitive};
 use itertools::Itertools;
 use markdown_parser::{FormattedText, FormattedTextFragment, FormattedTextLine};
@@ -6,6 +8,11 @@ use warp_core::ui::appearance::Appearance;
 use warp_core::ui::icons::Icon;
 use warp_core::ui::theme::Fill;
 use warp_core::ui::theme::color::internal_colors;
+use warp_features::FeatureFlag;
+use warp_search_core::data_source::{Query, QueryFilter, QueryResult};
+use warp_search_core::item::SearchItem;
+use warp_search_core::mixer::{DataSourceRunErrorWrapper, SyncDataSource};
+use warp_search_core::result_renderer::ItemHighlightState;
 use warpui::elements::{
     ConstrainedBox, Container, CornerRadius, FormattedTextElement, Highlight, HighlightedHyperlink,
     MouseStateHandle, Radius, Text,
@@ -21,8 +28,8 @@ use warpui::{
 };
 
 use super::model_spec_scores::{
-    CUSTOM_MODEL_ROUTER_DESCRIPTION, CUSTOM_MODEL_ROUTER_TITLE, CostRow, MODEL_SPECS_DESCRIPTION,
-    MODEL_SPECS_TITLE, ModelSpecScoresLayout, REASONING_LEVEL_DESCRIPTION, REASONING_LEVEL_TITLE,
+    CostRow, ModelSpecScoresLayout, custom_model_router_description, custom_model_router_title,
+    model_specs_description, model_specs_title, reasoning_level_description, reasoning_level_title,
     render_model_spec_header, render_model_spec_scores,
 };
 use crate::ai::agent::conversation::AIConversation;
@@ -30,16 +37,11 @@ use crate::ai::blocklist::BlocklistAIHistoryModel;
 use crate::ai::custom_model_routers::is_custom_router_id;
 use crate::ai::execution_profiles::model_menu_items::is_auto;
 use crate::ai::llms::{
-    ByoKeySource, DisableReason, LLMId, LLMInfo, LLMPreferences, LLMProvider, LLMSpec,
-    ModelIconFlags, byo_key_source_for_model, is_model_allowed_for_scope, model_leading_icon,
+    ByoKeySource, DisableReason, LLMInfo, LLMPreferences, LLMSpec, ModelIconFlags,
+    byo_key_source_for_model, is_model_allowed_for_scope, model_leading_icon,
     should_show_bedrock_icon_for_model,
     should_show_gemini_enterprise_agent_platform_icon_for_model, should_show_key_icon_for_model,
 };
-use crate::features::FeatureFlag;
-use crate::search::data_source::{Query, QueryFilter, QueryResult};
-use crate::search::mixer::DataSourceRunErrorWrapper;
-use crate::search::result_renderer::ItemHighlightState;
-use crate::search::{SearchItem, SyncDataSource};
 use crate::settings_view::SettingsSection;
 use crate::terminal::input::inline_menu::{
     DetailsRenderConfig, InlineMenuAction, InlineMenuMessageArgs, InlineMenuType,
@@ -49,10 +51,6 @@ use crate::terminal::input::message_bar::{Message, MessageItem};
 use crate::terminal::view::ambient_agent::AmbientAgentViewModel;
 use crate::workspace::WorkspaceAction;
 use crate::workspaces::user_workspaces::{TeamContextResolver, TeamScope, UserWorkspaces};
-
-/// Auto models pick their concrete model server-side, so the cost line names the
-/// class of inference rather than a host the request may never reach.
-const AUTO_HOSTED_INFERENCE_LABEL: &str = "Inference may use your hosted inference";
 
 #[derive(Clone, Debug)]
 pub struct AcceptModel {
@@ -448,7 +446,7 @@ impl SearchItem for ModelSearchItem {
     fn render_icon(
         &self,
         _highlight_state: ItemHighlightState,
-        appearance: &crate::appearance::Appearance,
+        appearance: &Appearance,
     ) -> Box<dyn Element> {
         let icon_size = inline_styles::font_size(appearance);
         let icon_color = inline_styles::icon_color(appearance);
@@ -473,7 +471,7 @@ impl SearchItem for ModelSearchItem {
         use warpui::elements::{Flex, ParentElement as _};
         use warpui::prelude::CrossAxisAlignment;
 
-        let appearance = crate::appearance::Appearance::as_ref(app);
+        let appearance = Appearance::as_ref(app);
         let theme = appearance.theme();
 
         let font_size = inline_styles::font_size(appearance);
@@ -590,7 +588,7 @@ impl SearchItem for ModelSearchItem {
     fn item_background(
         &self,
         highlight_state: ItemHighlightState,
-        appearance: &crate::appearance::Appearance,
+        appearance: &Appearance,
     ) -> Option<Fill> {
         inline_styles::item_background(highlight_state, appearance)
     }
@@ -598,14 +596,14 @@ impl SearchItem for ModelSearchItem {
     fn render_details(&self, app: &AppContext) -> Option<Box<dyn Element>> {
         use warpui::elements::{Flex, ParentElement as _};
 
-        let appearance = crate::appearance::Appearance::as_ref(app);
+        let appearance = Appearance::as_ref(app);
         let theme = appearance.theme();
 
         // Custom auto models get an informational blurb instead of spec bars.
         if self.is_custom_router {
             let header = render_model_spec_header(
-                CUSTOM_MODEL_ROUTER_TITLE,
-                CUSTOM_MODEL_ROUTER_DESCRIPTION,
+                custom_model_router_title(),
+                custom_model_router_description(),
                 app,
             );
             let source_text = Text::new(
@@ -627,9 +625,9 @@ impl SearchItem for ModelSearchItem {
         }
 
         let (title, description) = if self.reasoning_level.is_some() {
-            (REASONING_LEVEL_TITLE, REASONING_LEVEL_DESCRIPTION)
+            (reasoning_level_title(), reasoning_level_description())
         } else {
-            (MODEL_SPECS_TITLE, MODEL_SPECS_DESCRIPTION)
+            (model_specs_title(), model_specs_description())
         };
         let header = render_model_spec_header(title, description, app);
 
@@ -647,7 +645,7 @@ impl SearchItem for ModelSearchItem {
             .to_string();
             let manage_label = self
                 .byo_key_source
-                .map_or("Manage", ByoKeySource::manage_button_label);
+                .map_or_else(|| warp_i18n::t_static!("ai-ui-model-manage"), ByoKeySource::manage_button_label);
             let manage_url = self.byo_key_source.and_then(ByoKeySource::manage_url);
             let manage_button = appearance
                 .ui_builder()
@@ -683,15 +681,15 @@ impl SearchItem for ModelSearchItem {
                 label: if self.is_auto
                     && (self.is_using_bedrock || self.is_using_gemini_enterprise_agent_platform)
                 {
-                    AUTO_HOSTED_INFERENCE_LABEL
+                    warp_i18n::t_static!("ai-ui-model-hosted-inference")
                 } else if self.is_using_bedrock {
-                    "Inference via Bedrock"
+                    warp_i18n::t_static!("ai-ui-model-inference-bedrock")
                 } else if self.is_using_gemini_enterprise_agent_platform {
-                    "Inference via Gemini Enterprise Agent Platform"
+                    warp_i18n::t_static!("ai-ui-model-inference-gemini-enterprise")
                 } else if let Some(source) = self.byo_key_source {
                     source.inference_label()
                 } else {
-                    "Inference via API key"
+                    warp_i18n::t_static!("ai-ui-model-inference-api-key")
                 },
                 manage_button: Container::new(manage_button).finish(),
             }
@@ -729,16 +727,22 @@ impl SearchItem for ModelSearchItem {
                 );
 
             let mut text_fragments = vec![
-                FormattedTextFragment::plain_text(format!(
-                    "{display_name} is not available for free users. "
+                FormattedTextFragment::plain_text(warp_i18n::t!(
+                    "ai-ui-model-not-free",
+                    model = display_name
                 )),
-                FormattedTextFragment::hyperlink("Upgrade", self.upgrade_url.clone()),
+                FormattedTextFragment::hyperlink(
+                    warp_i18n::t!("ai-ui-model-upgrade"),
+                    self.upgrade_url.clone(),
+                ),
             ];
 
             if byok_available {
-                text_fragments.push(FormattedTextFragment::plain_text(" or ".to_string()));
+                text_fragments.push(FormattedTextFragment::plain_text(
+                    warp_i18n::t!("terminal-or-separator"),
+                ));
                 text_fragments.push(FormattedTextFragment::hyperlink_action(
-                    "bring your own key",
+                    warp_i18n::t!("settings-billing-bring-your-own-key"),
                     WorkspaceAction::ShowSettingsPageWithSearch {
                         search_query: "api".to_string(),
                         section: Some(SettingsSection::WarpAgent),

@@ -6,6 +6,8 @@ use warp_core::send_telemetry_from_ctx;
 use warp_core::telemetry::{EnablementState, TelemetryEvent, TelemetryEventDesc};
 use warp_core::ui::appearance::Appearance;
 use warp_core::ui::theme::Fill;
+use warp_core::ui::theme::color::internal_colors;
+use warp_server_auth::auth_state::AuthStateProvider;
 use warpui::elements::{
     Align, Border, ChildAnchor, ConstrainedBox, Container, CornerRadius, CrossAxisAlignment,
     DropShadow, Flex, FormattedTextElement, MainAxisAlignment, MainAxisSize, MouseStateHandle,
@@ -18,9 +20,7 @@ use warpui::ui_components::button::ButtonVariant;
 use warpui::ui_components::components::{UiComponent, UiComponentStyles};
 use warpui::{AppContext, Element, Entity, SingletonEntity, TypedActionView, View, ViewContext};
 
-use crate::auth::AuthStateProvider;
 use crate::settings_view::SettingsSection;
-use crate::ui_components::blended_colors;
 use crate::workspace::WorkspaceAction;
 use crate::workspaces::user_workspaces::UserWorkspaces;
 
@@ -28,17 +28,6 @@ const MODAL_WIDTH: f32 = 480.;
 const CORNER_RADIUS: f32 = 12.;
 const PANEL_PADDING: f32 = 24.;
 const CLOSE_BUTTON_DIAMETER: f32 = 20.;
-
-const NOTICE_TITLE_TEXT: &str = "Warp is no longer providing inference on the free plan.";
-const NOTICE_BODY_TEXT: &str = "To keep using Warp's AI features, please upgrade to a paid plan, \
-     bring your own API key or endpoint, or log in with your Grok subscription.";
-const NOTICE_BONUS_CREDITS_TEXT: &str = "If you have any unused bonus credits, AI will keep \
-     working until these run out.";
-
-const PROMPT_SUGGESTIONS_TITLE_TEXT: &str = "How to use AI features in Warp";
-const PROMPT_SUGGESTIONS_BODY_TEXT: &str = "To use AI features in Warp, subscribe to a paid plan, \
-     add an API key (OpenAI, Anthropic, or Google), add a custom inference endpoint (OpenRouter, \
-     LiteLLM), or log in using your SuperGrok subscription.";
 
 /// Which surface opened the modal. Selects the copy and disambiguates telemetry;
 /// the layout and CTAs are identical across variants.
@@ -53,15 +42,15 @@ pub enum FreeAiRemovalModalVariant {
 impl FreeAiRemovalModalVariant {
     fn title(self) -> &'static str {
         match self {
-            Self::Notice => NOTICE_TITLE_TEXT,
-            Self::PromptSuggestions => PROMPT_SUGGESTIONS_TITLE_TEXT,
+            Self::Notice => warp_i18n::t_static!("ai-ui-free-ai-notice-title"),
+            Self::PromptSuggestions => warp_i18n::t_static!("ai-ui-free-ai-suggestions-title"),
         }
     }
 
     fn body(self) -> &'static str {
         match self {
-            Self::Notice => NOTICE_BODY_TEXT,
-            Self::PromptSuggestions => PROMPT_SUGGESTIONS_BODY_TEXT,
+            Self::Notice => warp_i18n::t_static!("ai-ui-free-ai-notice-body"),
+            Self::PromptSuggestions => warp_i18n::t_static!("ai-ui-free-ai-suggestions-body"),
         }
     }
 
@@ -70,7 +59,7 @@ impl FreeAiRemovalModalVariant {
     /// bonus-credits note doesn't apply there.
     fn secondary(self) -> Option<&'static str> {
         match self {
-            Self::Notice => Some(NOTICE_BONUS_CREDITS_TEXT),
+            Self::Notice => Some(warp_i18n::t_static!("ai-ui-free-ai-notice-bonus")),
             Self::PromptSuggestions => None,
         }
     }
@@ -152,7 +141,7 @@ impl FreeAiRemovalModal {
                 height: Some(32.),
                 ..Default::default()
             })
-            .with_centered_text_label("Bring your own AI".to_string())
+            .with_centered_text_label(warp_i18n::t!("ai-ui-free-ai-byo-button"))
             .build()
             .with_cursor(Cursor::PointingHand)
             .on_click(|ctx, _, _| {
@@ -171,7 +160,7 @@ impl FreeAiRemovalModal {
                 height: Some(32.),
                 ..Default::default()
             })
-            .with_centered_text_label("View pricing".to_string())
+            .with_centered_text_label(warp_i18n::t!("ai-ui-free-ai-pricing-button"))
             .build()
             .with_cursor(Cursor::PointingHand)
             .on_click(|ctx, _, _| {
@@ -214,15 +203,15 @@ impl View for FreeAiRemovalModal {
     fn render(&self, app: &AppContext) -> Box<dyn Element> {
         let appearance = Appearance::as_ref(app);
         let theme = appearance.theme();
-        let bg = blended_colors::neutral_1(theme);
+        let bg = internal_colors::neutral_1(theme);
         let font_family = appearance.ui_font_family();
 
         let title = FormattedTextElement::from_str(self.variant.title(), font_family, 18.)
-            .with_color(blended_colors::text_main(theme, bg))
+            .with_color(internal_colors::text_main(theme, bg))
             .with_weight(Weight::Bold)
             .finish();
 
-        let body_color = blended_colors::text_sub(theme, bg);
+        let body_color = internal_colors::text_sub(theme, bg);
         let body = FormattedTextElement::from_str(self.variant.body(), font_family, 14.)
             .with_color(body_color)
             .finish();

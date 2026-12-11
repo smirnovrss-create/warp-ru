@@ -3,6 +3,8 @@ use std::sync::Arc;
 use ai::agent::action::{AIAgentActionType, ShellCommandDelay};
 use parking_lot::FairMutex;
 use warp_core::ui::appearance::Appearance;
+use warp_core::ui::icons::Icon;
+use warp_core::ui::theme::color::internal_colors;
 use warpui::elements::{CornerRadius, Radius};
 use warpui::{
     AppContext, Element, Entity, EntityId, ModelHandle, SingletonEntity, View, ViewContext,
@@ -16,15 +18,6 @@ use crate::ai::blocklist::{
 };
 use crate::terminal::TerminalModel;
 use crate::terminal::model::session::Sessions;
-use crate::ui_components::blended_colors;
-use crate::ui_components::icons::Icon;
-
-const AGENT_PROMPT_TO_INTERACT_MESSAGE: &str = "Prompt agent to interact with";
-const AGENT_WAITING_ON_INSTRUCTIONS_MESSAGE: &str = "Agent is waiting on instructions";
-const AGENT_WAITING_FOR_COMMAND_TO_EXIT_MESSAGE: &str = "Agent is waiting for command to exit";
-const AGENT_BLOCKED_MESSAGE: &str = "Agent needs your permission to continue";
-const AGENT_IN_CONTROL_MESSAGE: &str = "Agent is in control";
-const USER_IN_CONTROL_MESSAGE: &str = "User is in control";
 
 /// A header rendered as rich content above the active block when Agent View is in inline mode.
 pub struct InlineAgentViewHeader {
@@ -120,12 +113,12 @@ impl View for InlineAgentViewHeader {
         if is_agent_tagged_in {
             let header_background = appearance.theme().surface_2();
             let icon = Icon::Agent.to_warpui_icon(
-                blended_colors::text_main(appearance.theme(), header_background).into(),
+                internal_colors::text_main(appearance.theme(), header_background).into(),
             );
             let message = if let Some(command) = top_level_command.as_deref() {
-                format!("{AGENT_PROMPT_TO_INTERACT_MESSAGE} `{command}`")
+                warp_i18n::t!("ai-ui-inline-header-prompt-cmd", command = command)
             } else {
-                format!("{AGENT_PROMPT_TO_INTERACT_MESSAGE} the running command")
+                warp_i18n::t!("ai-ui-inline-header-prompt-running")
             };
             return HeaderConfig::new(message, app)
                 .with_icon(icon)
@@ -148,15 +141,15 @@ impl View for InlineAgentViewHeader {
         let is_waiting_on_instructions =
             action.is_none() && !is_streaming && is_agent_in_control && !is_action_blocked;
         let message = if is_user_in_control {
-            USER_IN_CONTROL_MESSAGE.to_owned()
+            warp_i18n::t!("ai-ui-inline-header-user-in-control")
         } else if is_action_blocked {
-            AGENT_BLOCKED_MESSAGE.to_owned()
+            warp_i18n::t!("ai-ui-inline-header-needs-permission")
         } else if is_waiting_for_command_to_exit {
-            AGENT_WAITING_FOR_COMMAND_TO_EXIT_MESSAGE.to_owned()
+            warp_i18n::t!("ai-ui-inline-header-waiting-command")
         } else if is_waiting_on_instructions {
-            AGENT_WAITING_ON_INSTRUCTIONS_MESSAGE.to_owned()
+            warp_i18n::t!("ai-ui-inline-header-waiting-instructions")
         } else {
-            AGENT_IN_CONTROL_MESSAGE.to_owned()
+            warp_i18n::t!("ai-ui-inline-header-agent-in-control")
         };
 
         let icon = if is_user_in_control || is_waiting_on_instructions {

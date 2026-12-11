@@ -22,7 +22,7 @@ use std::sync::Arc;
 use ai::api_keys::ApiKeyManager;
 use ai::direct_backend::{DirectBackendConfig, DirectProviderKind, ProviderOverrides};
 use async_trait::async_trait;
-use warp_core::features::FeatureFlag;
+use warp_features::FeatureFlag;
 use warpui::{AppContext, SingletonEntity};
 
 use crate::ai_assistant::{

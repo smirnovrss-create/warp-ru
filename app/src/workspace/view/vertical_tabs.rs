@@ -5,18 +5,24 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use cloud_object_models::CloudAmbientAgentEnvironment;
 use languages::language_by_local_filename;
 use pathfinder_color::ColorU;
 use pathfinder_geometry::rect::RectF;
 use pathfinder_geometry::vector::{Vector2F, vec2f};
 use settings::Setting as _;
 use warp_core::context_flag::ContextFlag;
+use warp_core::send_telemetry_from_app_ctx;
 use warp_core::telemetry::TelemetryEvent as _;
 use warp_core::ui::Icon as WarpIcon;
+use warp_core::ui::appearance::Appearance;
 use warp_core::ui::color::blend::Blend;
-use warp_core::ui::color::coloru_with_opacity;
+use warp_core::ui::color::{Opacity, coloru_with_opacity};
+use warp_core::ui::icons::Icon as UiIcon;
 use warp_core::ui::theme::color::internal_colors;
-use warp_core::ui::theme::{AnsiColorIdentifier, Fill as WarpThemeFill, WarpTheme};
+use warp_core::ui::theme::{
+    AnsiColorIdentifier, Fill as WarpThemeFill, Fill as ThemeFill, WarpTheme,
+};
 use warpui::elements::{
     Border, ChildAnchor, Clipped, ClippedScrollStateHandle, ClippedScrollable, ConstrainedBox,
     Container, CornerRadius, CrossAxisAlignment, DispatchEventResult, DragAxis, DragBarSide,
@@ -36,11 +42,10 @@ use warpui::ui_components::text_input::TextInput;
 use warpui::{AppContext, EntityId, SingletonEntity, ViewHandle, WindowId};
 
 use super::{render_group_member_icon_collage, select_unique_pane_kinds};
+use crate::FeatureFlag;
 use crate::ai::agent::conversation::{ConversationStatus, StatusColorStyle};
 use crate::ai::agent_management::AgentNotificationsModel;
-use crate::ai::cloud_environments::CloudAmbientAgentEnvironment;
 use crate::ai::conversation_status_ui::render_status_element;
-use crate::appearance::Appearance;
 use crate::cloud_object::CloudObjectLookup as _;
 use crate::cloud_object::model::generic_string_model::StringModel;
 use crate::code::editor::{add_color, remove_color};
@@ -63,13 +68,10 @@ use crate::terminal::cli_agent_sessions::CLIAgentSessionsModel;
 use crate::terminal::session_settings::SessionSettings;
 use crate::terminal::view::TerminalViewState;
 use crate::terminal::{CLIAgent, TerminalView};
-use crate::themes::theme::Fill as ThemeFill;
 use crate::ui_components::agent_icon::terminal_view_agent_icon_variant;
 use crate::ui_components::buttons::combo_inner_button;
 use crate::ui_components::icon_with_status::{IconWithStatusVariant, render_icon_with_status};
-use crate::ui_components::icons::Icon as UiIcon;
 use crate::util::bindings::keybinding_name_to_display_string;
-use crate::util::color::Opacity;
 use crate::workspace::action::{NewSessionMenuAnchor, WorkspaceAction};
 use crate::workspace::cross_window_tab_drag::CrossWindowTabDrag;
 use crate::workspace::hoa_onboarding::HoaOnboardingStep;
@@ -86,7 +88,6 @@ use crate::workspace::{
     PaneViewLocator, TabBarLocation, TabContextMenuAnchor, VerticalTabsPaneContextMenuTarget,
     VerticalTabsPaneDropTargetData, Workspace,
 };
-use crate::{FeatureFlag, send_telemetry_from_app_ctx};
 
 const PANEL_WIDTH: f32 = 248.;
 const MIN_PANEL_WIDTH: f32 = 200.;
@@ -3281,7 +3282,7 @@ fn render_group_header(props: GroupHeaderProps<'_>, app: &AppContext) -> Box<dyn
     let theme = appearance.theme();
     let title = pane_group.display_title(app);
     let title = if title.is_empty() {
-        "Untitled tab".to_string()
+        warp_i18n::t!("terminal-vtabs-untitled-tab")
     } else {
         title
     };
@@ -3696,19 +3697,23 @@ impl TypedPane<'_> {
     }
     fn kind_label(&self) -> &'static str {
         match self {
-            TypedPane::Terminal(_) => "Terminal",
-            TypedPane::Code(_) => "Code",
-            TypedPane::CodeDiff => "Code Diff",
-            TypedPane::File => "File",
-            TypedPane::Notebook { .. } => "Notebook",
-            TypedPane::Workflow { .. } => "Workflow",
-            TypedPane::Settings => "Settings",
-            TypedPane::EnvVarCollection => "Environment Variables",
-            TypedPane::EnvironmentManagement => "Environments",
-            TypedPane::AIFact => "Rules",
-            TypedPane::AIDocument => "Plan",
-            TypedPane::ExecutionProfileEditor => "Execution Profile",
-            TypedPane::Other => "Other",
+            TypedPane::Terminal(_) => warp_i18n::t_static!("terminal-vtabs-kind-terminal"),
+            TypedPane::Code(_) => warp_i18n::t_static!("terminal-vtabs-kind-code"),
+            TypedPane::CodeDiff => warp_i18n::t_static!("terminal-vtabs-kind-code-diff"),
+            TypedPane::File => warp_i18n::t_static!("terminal-vtabs-kind-file"),
+            TypedPane::Notebook { .. } => warp_i18n::t_static!("terminal-vtabs-kind-notebook"),
+            TypedPane::Workflow { .. } => warp_i18n::t_static!("terminal-vtabs-kind-workflow"),
+            TypedPane::Settings => warp_i18n::t_static!("terminal-vtabs-kind-settings"),
+            TypedPane::EnvVarCollection => warp_i18n::t_static!("terminal-vtabs-kind-env-vars"),
+            TypedPane::EnvironmentManagement => {
+                warp_i18n::t_static!("terminal-vtabs-kind-environments")
+            }
+            TypedPane::AIFact => warp_i18n::t_static!("terminal-vtabs-kind-rules"),
+            TypedPane::AIDocument => warp_i18n::t_static!("terminal-vtabs-kind-plan"),
+            TypedPane::ExecutionProfileEditor => {
+                warp_i18n::t_static!("terminal-vtabs-kind-execution-profile")
+            }
+            TypedPane::Other => warp_i18n::t_static!("terminal-vtabs-kind-other"),
         }
     }
 
@@ -3718,7 +3723,7 @@ impl TypedPane<'_> {
                 .file_view(app)
                 .as_ref(app)
                 .contains_unsaved_changes(app)
-                .then(|| "Unsaved".to_string()),
+                .then(|| warp_i18n::t!("terminal-vtabs-unsaved")),
             TypedPane::Terminal(_)
             | TypedPane::CodeDiff
             | TypedPane::File
@@ -4084,9 +4089,6 @@ fn should_show_tab_group_header(
     has_custom_title || is_being_renamed || visible_pane_count > 1
 }
 
-/// Header text for a tab group the user has never named.
-const UNTITLED_GROUP_NAME: &str = "New Group";
-
 /// The group title as displayed in the panel header, including the fallback
 /// used for a group the user has never named. Search matches against this so a
 /// query matches what is actually on screen.
@@ -4094,7 +4096,7 @@ fn group_display_name(group: &TabGroup) -> String {
     group
         .name
         .clone()
-        .unwrap_or_else(|| UNTITLED_GROUP_NAME.to_string())
+        .unwrap_or_else(|| warp_i18n::t!("terminal-vtabs-new-group"))
 }
 
 fn group_name_highlight_indices(text: &str, query: &str) -> Vec<usize> {
@@ -4328,9 +4330,9 @@ fn terminal_kind_badge_label(is_oz_agent: bool, cli_agent: Option<CLIAgent>) -> 
     if let Some(cli_agent) = cli_agent {
         cli_agent.display_name().to_string()
     } else if is_oz_agent {
-        "Warp Agent".to_string()
+        warp_i18n::t!("terminal-vtabs-badge-warp-agent")
     } else {
-        "Terminal".to_string()
+        warp_i18n::t!("terminal-vtabs-kind-terminal")
     }
 }
 

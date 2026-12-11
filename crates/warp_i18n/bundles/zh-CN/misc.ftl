@@ -33,3 +33,6 @@ misc-notebook-menu-open-on-desktop = 在桌面端打开
 misc-notebook-menu-duplicate = 复制副本
 misc-notebook-menu-export = 导出
 misc-notebook-menu-trash = 移到废纸篓
+
+# 2026-12 sync
+misc-lightbox-fit = 适应屏幕

@@ -10,15 +10,16 @@ settings-teams-leave-team-button = Покинуть команду
 settings-teams-delete-team-button = Удалить команду
 settings-teams-create-button = Создать
 settings-teams-approve-domains-placeholder = Домены через запятую
-settings-teams-emails-placeholder = Email через запятую
+settings-teams-emails-placeholder = Введите адреса email
 settings-teams-approve-domains-button = Задать
-settings-teams-send-email-invites-button = Пригласить
+settings-teams-send-email-invites-button = Отправить
 
 # Validation / instructions
 settings-teams-invalid-domains-instructions = Некоторые из указанных доменов недействительны или уже добавлены.
 settings-teams-invite-link-toggle-instructions = Как администратор, вы можете включать или отключать возможность участников команды приглашать других по ссылке-приглашению.
 settings-teams-invite-link-domain-restrictions-instructions = Разрешить присоединяться к команде по ссылке-приглашению только пользователям с email на определенных доменах.
 settings-teams-invite-by-email-expiry-instructions = Приглашения по email действительны 7 дней.
+settings-teams-invite-by-email-instructions = Отправьте приглашения по email для входа в команду. Разделяйте адреса запятыми. Приглашения действительны 7 дней.
 settings-teams-invalid-emails-instructions = Некоторые из указанных адресов email недействительны, уже приглашены или являются участниками команды.
 settings-teams-offline = Вы не в сети.
 
@@ -93,7 +94,7 @@ settings-teams-section-create-a-team = Создать команду
 settings-teams-section-or-join-existing = Или присоединитесь к существующей команде в вашей компании
 settings-teams-subsection-invite-team-members = Пригласить участников команды
 settings-teams-subsection-by-link = По ссылке
-settings-teams-subsection-by-email = По email
+settings-teams-subsection-by-email = Пригласить по email
 settings-teams-subsection-by-discovery = По обнаружению
 
 # Plan / billing

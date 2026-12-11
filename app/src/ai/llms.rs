@@ -4,20 +4,21 @@ use std::sync::{Arc, OnceLock};
 use ai::api_keys::{
     ApiKeyManager, ApiKeyManagerEvent, ChatGPTConnectionStatus, CustomEndpoint, CustomEndpointModel,
 };
-pub use ai::{LLMId, LLMProvider};
+use ai::llm_id::LLMId;
+use ai::llm_provider::LLMProvider;
+use cloud_objects::ids::ServerId;
 use parking_lot::FairMutex;
 use serde::{Deserialize, Serialize, de};
-use warp_core::features::FeatureFlag;
 use warp_core::ui::Icon;
 use warp_errors::report_error;
+use warp_features::FeatureFlag;
 use warp_multi_agent_api as api;
+use warp_server_auth::auth_state::AuthStateProvider;
 use warpui::{AppContext, Entity, EntityId, ModelContext, SingletonEntity};
 
 use super::agent::conversation::AIConversation;
 use super::custom_model_routers::{self, CustomModelRouter, ModelConfigError};
 use super::execution_profiles::profiles::AIExecutionProfilesModel;
-use crate::auth::AuthStateProvider;
-use crate::server::ids::ServerId;
 use crate::server::server_api::ServerApiProvider;
 use crate::user_config::{WarpConfig, WarpConfigUpdateEvent};
 use crate::workspaces::update_manager::TeamUpdateManager;
@@ -97,16 +98,22 @@ pub const CHATGPT_USAGE_URL: &str = "https://chatgpt.com/settings/usage";
 impl ByoKeySource {
     pub fn inference_label(self) -> &'static str {
         match self {
-            ByoKeySource::UserProvided => "Inference via User-provided API key",
-            ByoKeySource::TeamProvided => "Inference via Team-provided API key",
-            ByoKeySource::ChatGPTSubscription => "Using ChatGPT plan",
+            ByoKeySource::UserProvided => warp_i18n::t_static!("ai-ui-model-inference-user-key"),
+            ByoKeySource::TeamProvided => warp_i18n::t_static!("ai-ui-model-inference-team-key"),
+            ByoKeySource::ChatGPTSubscription => {
+                warp_i18n::t_static!("ai-ui-model-inference-chatgpt-plan")
+            }
         }
     }
 
     pub fn manage_button_label(self) -> &'static str {
         match self {
-            ByoKeySource::UserProvided | ByoKeySource::TeamProvided => "Manage",
-            ByoKeySource::ChatGPTSubscription => "Manage usage",
+            ByoKeySource::UserProvided | ByoKeySource::TeamProvided => {
+                warp_i18n::t_static!("ai-ui-model-manage")
+            }
+            ByoKeySource::ChatGPTSubscription => {
+                warp_i18n::t_static!("ai-ui-model-manage-usage")
+            }
         }
     }
 

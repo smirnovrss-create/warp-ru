@@ -86,3 +86,16 @@ settings-page-button-reset-to-default = 恢复默认
 settings-file-footer-open-settings-file = 打开设置文件
 settings-file-footer-alert-open-file = 打开文件
 settings-file-footer-alert-fix-with-oz = 用 Oz 修复
+
+# 2026-12 sync
+settings-scripting-installing = 正在安装…
+settings-scripting-installed = 已安装
+settings-scripting-install = 安装
+settings-scripting-cli-label = Warp Control CLI 命令
+settings-scripting-cli-desc = 安装 warpctrl 命令，以便在终端中通过脚本控制 Warp。
+settings-scripting-warpctrl-label = warpctrl CLI
+settings-scripting-warpctrl-desc = warpctrl 可用于通过脚本控制 Warp 的 UI。请谨慎使用。
+settings-scripting-mode-disabled = 已禁用
+settings-scripting-mode-enabled = 已启用
+settings-scripting-install-success = 已成功安装 Warp Control CLI！现在可以在命令行中运行“{ $command }”。
+settings-scripting-install-failed = 安装 Warp Control 命令失败：{ $error }

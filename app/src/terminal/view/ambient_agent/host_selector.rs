@@ -41,16 +41,6 @@ const HEADER_VERTICAL_PADDING: f32 = 6.;
 
 const MENU_WIDTH: f32 = 208.;
 
-const BUTTON_TOOLTIP: &str = "Execution host";
-
-const MENU_HEADER_LABEL: &str = "Execution host";
-
-const DEFAULT_BADGE: &str = "Default";
-
-const CONNECTED_BADGE: &str = "Connected";
-
-const DISCONNECTED_BADGE: &str = "Disconnected";
-
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Host {
     Warp,
@@ -111,7 +101,7 @@ impl HostSelector {
             ActionButton::new(initial_label, NakedHeaderButtonTheme)
                 .with_size(ButtonSize::AgentInputButton)
                 .with_menu(true)
-                .with_tooltip(BUTTON_TOOLTIP)
+                .with_tooltip(warp_i18n::t_static!("ai-ui-ambient-execution-host"))
                 .with_tooltip_alignment(TooltipAlignment::Left)
                 .on_click(|ctx| {
                     ctx.dispatch_typed_action(HostSelectorAction::ToggleMenu);
@@ -335,7 +325,7 @@ fn build_menu_items(
     ctx: &mut ViewContext<HostSelector>,
 ) -> Vec<MenuItem<HostSelectorAction>> {
     let header = MenuItem::Header {
-        fields: MenuItemFields::new(MENU_HEADER_LABEL)
+        fields: MenuItemFields::new(warp_i18n::t_static!("ai-ui-ambient-execution-host"))
             .with_font_size_override(HEADER_FONT_SIZE)
             .with_override_text_color(header_text_color)
             .with_padding_override(HEADER_VERTICAL_PADDING, MENU_HORIZONTAL_PADDING)
@@ -368,7 +358,10 @@ fn build_menu_items(
 
     let mut items = vec![header];
     if let Some(host) = default_host {
-        items.push(item_for(host.clone(), Some(DEFAULT_BADGE)));
+        items.push(item_for(
+            host.clone(),
+            Some(warp_i18n::t_static!("ai-ui-ambient-host-default")),
+        ));
     }
     items.push(item_for(Host::Warp, None));
     let default_slug = match default_host {
@@ -384,7 +377,7 @@ fn build_menu_items(
     for host in &connected_hosts {
         items.push(item_for(
             Host::SelfHosted { slug: host.clone() },
-            Some(CONNECTED_BADGE),
+            Some(warp_i18n::t_static!("ai-ui-ambient-host-connected")),
         ));
     }
     if let Host::SelfHosted { slug } = selected {
@@ -395,7 +388,7 @@ fn build_menu_items(
         if !is_default && !is_connected {
             items.push(item_for(
                 Host::SelfHosted { slug: slug.clone() },
-                Some(DISCONNECTED_BADGE),
+                Some(warp_i18n::t_static!("ai-ui-ambient-host-disconnected")),
             ));
         }
     }

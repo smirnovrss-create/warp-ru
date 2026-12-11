@@ -15,7 +15,7 @@
 //!   removing the wrapper requires an explicit `into_string()` call, which the lint can
 //!   audit.
 
-use crate::schema;
+use warp_graphql_schema::schema;
 use std::fmt;
 
 #[derive(cynic::Scalar, Debug, Clone, PartialEq, Eq, Hash)]

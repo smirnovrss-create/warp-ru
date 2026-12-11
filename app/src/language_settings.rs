@@ -53,7 +53,7 @@ define_settings_group!(LanguageSettings, settings: [
         default: Language::Ru,
         supported_platforms: SupportedPlatforms::ALL,
         sync_to_cloud: SyncToCloud::Globally(RespectUserSyncSetting::Yes),
-        surface: settings::SettingSurfaces::GUI,
+        surface: ::settings::SettingSurfaces::GUI,
         private: false,
         toml_path: "language",
         description: "UI language preference. \"ru-RU\", \"zh-CN\", or \"en\" forces a locale; \"system\" follows the host OS.",

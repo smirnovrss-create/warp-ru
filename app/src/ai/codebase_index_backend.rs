@@ -4,12 +4,12 @@
 //! reshapes the gate logic, only this module needs to change.
 
 use settings::Setting;
+use warp_features::FeatureFlag;
+use warp_server_auth::auth_state::AuthStateProvider;
 use warpui::{AppContext, SingletonEntity};
 
 use crate::{
     ai::request_usage_model::{AIRequestUsageModel, CodebaseContextUsageLimit},
-    auth::AuthStateProvider,
-    features::FeatureFlag,
     settings::CodeSettings,
     workspaces::user_workspaces::UserWorkspaces,
 };

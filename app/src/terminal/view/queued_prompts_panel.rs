@@ -1285,7 +1285,7 @@ fn render_row(props: RenderRowProps<'_>, app: &AppContext) -> Box<dyn Element> {
                 if drag_state.is_hovered() {
                     stack.add_positioned_overlay_child(
                         ui_builder
-                            .tool_tip(INITIAL_CLOUD_MODE_PROMPT_TOOLTIP.to_owned())
+                            .tool_tip(warp_i18n::t!("ai-ui-queued-initial-cloud-tooltip"))
                             .build()
                             .finish(),
                         OffsetPositioning::offset_from_parent(

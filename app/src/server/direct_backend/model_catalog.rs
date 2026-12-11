@@ -28,13 +28,13 @@ use std::collections::HashMap;
 use std::time::Duration;
 
 use ai::direct_backend::{current_snapshot, DirectProviderKind};
-use ai::LLMId;
+use ai::{LLMId, LLMProvider};
 use anyhow::{anyhow, Context};
 use reqwest::Client;
 use serde::Deserialize;
 
 use crate::ai::llms::{
-    AvailableLLMs, LLMContextWindow, LLMInfo, LLMProvider, LLMUsageMetadata, ModelsByFeature,
+    AvailableLLMs, LLMContextWindow, LLMInfo, LLMUsageMetadata, ModelsByFeature,
 };
 
 const HTTP_TIMEOUT: Duration = Duration::from_secs(15);
